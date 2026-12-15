@@ -94,13 +94,13 @@ coordinate, so `remainder` and the JVP use the same slope at zero. -/
 theorem relu_remainder_eq {shape : Shape} (actual reference : Tensor ℝ shape) :
     Tensor.relu actual - Tensor.relu reference - reluJvp reference (actual - reference) =
       Tensor.zipWith remainder reference (actual - reference) := by
-  apply Tensor.Rep.ext
+  apply Tensor.ext
   intro coordinate
   have hshift : reference coordinate + (actual coordinate - reference coordinate) =
       actual coordinate := by ring
   change (Tensor.relu actual - Tensor.relu reference -
       Tensor.map Activation.reluDeriv reference * (actual - reference)) coordinate = _
-  simp only [Tensor.relu, Tensor.map_apply, Tensor.mul_apply, Tensor.Rep.hSub_apply,
+  simp only [Tensor.relu, Tensor.map_apply, Tensor.mul_apply, Tensor.sub_apply,
     Tensor.zipWith_apply, Activation.reluDeriv, remainder]
   by_cases h : 0 < reference coordinate <;> simp [h, hshift]
 
@@ -109,13 +109,13 @@ theorem relu_remainder_eq {shape : Shape} (actual reference : Tensor ℝ shape) 
 theorem relu_error_le {shape : Shape} (actual reference radius seed : Tensor ℝ shape)
     (hperturbation : ∀ coordinate : shape.Coord,
       |actual coordinate - reference coordinate| ≤ radius coordinate) :
-    |Tensor.Rep.dot
+    |Tensor.dotProduct
       (Tensor.relu actual - Tensor.relu reference - reluJvp reference (actual - reference)) seed| ≤
       ∑ coordinate : shape.Coord, |seed coordinate| *
         max 0 (radius coordinate - |reference coordinate|) := by
   classical
   rw [relu_remainder_eq]
-  simp only [Tensor.Rep.dot, Tensor.zipWith_apply, Tensor.Rep.hSub_apply]
+  simp only [Tensor.dotProduct, Tensor.zipWith_apply, Tensor.sub_apply]
   calc
     _ ≤ ∑ coordinate : shape.Coord,
         |remainder (reference coordinate) (actual coordinate - reference coordinate) *

@@ -50,7 +50,7 @@ def update {α : Type} [Storage α] [Add α] [Mul α]
     {valueDim stateDim : Nat} (state : State α valueDim stateDim)
     (input : Input α valueDim stateDim) : State α valueDim stateDim :=
   state.scale input.retention +
-    Tensor.matrix (fun i j => input.value.getScalar i * input.write.getScalar j)
+    Tensor.ofCoordFn fun (i, j, _) => input.value.getScalar i * input.write.getScalar j
 
 /-- Update the state, then read the new state against the token's read vector. -/
 def step {α : Type} [Storage α] [Add α] [Mul α] [Zero α]
@@ -58,7 +58,7 @@ def step {α : Type} [Storage α] [Add α] [Mul α] [Zero α]
     (input : Input α valueDim stateDim) :
     State α valueDim stateDim × Tensor α [valueDim] :=
   let next := update state input
-  (next, Tensor.matvec next input.read)
+  (next, Tensor.matmul next input.read)
 
 /-- Applying the same prepared input to two states cancels the rank-one write. -/
 theorem update_sub_apply {valueDim stateDim : Nat}
@@ -84,14 +84,14 @@ theorem read_within {valueDim stateDim : Nat}
     (x y : State ℝ valueDim stateDim) (read : Tensor ℝ [stateDim])
     (e : ℝ) (hxy : Cache.Within e x y) :
     Cache.Within (e * ∑ j : Fin stateDim, |read.getScalar j|)
-      (Tensor.matvec x read) (Tensor.matvec y read) := by
+      (Tensor.matmul x read) (Tensor.matmul y read) := by
   rintro ⟨i, rest⟩
   cases rest
-  change |(Tensor.matvec x read).getScalar i -
-    (Tensor.matvec y read).getScalar i| ≤ _
-  rw [Tensor.matvec, Tensor.matvec, Tensor.getScalar_contract_matVec_eq_sum,
-    Tensor.getScalar_contract_matVec_eq_sum, ← Finset.sum_sub_distrib,
-    Finset.mul_sum]
+  change |(Tensor.matmul x read).getScalar i -
+    (Tensor.matmul y read).getScalar i| ≤ _
+  rw [Tensor.matmul_matrixVector_eq_contract, Tensor.matmul_matrixVector_eq_contract,
+    Tensor.getScalar_contract_matvec_eq_sum, Tensor.getScalar_contract_matvec_eq_sum,
+    ← Finset.sum_sub_distrib, Finset.mul_sum]
   calc
     |∑ j : Fin stateDim, (Tensor.get2 x i j * read.getScalar j - Tensor.get2 y i j * read.getScalar j)|
         ≤ ∑ j : Fin stateDim,
@@ -145,7 +145,7 @@ def run {α : Type} [Storage α] [Add α] [Mul α] [Zero α]
     (initial : State α valueDim stateDim) :
     State α valueDim stateDim × Tensor α [tokens, valueDim] :=
   let result := CausalScan.run step initial inputs.toList
-  (result.1, Tensor.dim fun i =>
+  (result.1, Tensor.stackLeading fun i =>
     result.2.getD i.val (Tensor.full [valueDim] 0))
 
 /-- Every bounded output index is present, so packing does not use the default zero vector. -/
@@ -162,7 +162,7 @@ theorem run_unstack {α : Type} [Storage α] [Add α] [Mul α] [Zero α]
     (initial : State α valueDim stateDim) (i : Fin tokens) :
     Tensor.unstack (inputs.run initial).2 i =
       (CausalScan.run step initial inputs.toList).2[i.val]'(inputs.output_index_lt initial i) := by
-  simp only [run, Tensor.unstack_dim]
+  simp only [run, Tensor.unstack_stackLeading]
   exact List.getD_eq_getElem _ _ (inputs.output_index_lt initial i)
 
 end Sequence

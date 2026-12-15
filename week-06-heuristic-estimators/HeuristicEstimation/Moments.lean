@@ -29,11 +29,11 @@ theorem affine_mean {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
     [IsProbabilityMeasure μ] {inputs outputs : Nat} (weights : Tensor ℝ [outputs, inputs])
     (bias : Tensor ℝ [outputs]) (values : Ω → Tensor ℝ [inputs])
     (h : ∀ j, Integrable (fun ω => (values ω).getScalar j) μ) (i : Fin outputs) :
-    (∫ ω, Tensor.getScalar (Tensor.matvec weights (values ω) + bias) i ∂μ) =
-      Tensor.getScalar (Tensor.matvec weights
+    (∫ ω, Tensor.getScalar (Tensor.matmul weights (values ω) + bias) i ∂μ) =
+      Tensor.getScalar (Tensor.matmul weights
         (Tensor.ofFn fun j => ∫ ω, (values ω).getScalar j ∂μ) + bias) i := by
-  simp only [Tensor.getScalar_add, Tensor.matvec, Tensor.getScalar_contract_matVec_eq_sum,
-    Tensor.getScalar_ofFn]
+  simp only [Tensor.getScalar_add, Tensor.matmul_matrixVector_eq_contract,
+    Tensor.getScalar_contract_matvec_eq_sum, Tensor.getScalar_ofFn]
   have hint (j : Fin inputs) := (h j).const_mul (Tensor.get2 weights i j)
   rw [integral_add (f := fun ω => ∑ j, Tensor.get2 weights i j * (values ω).getScalar j)
     (g := fun _ => bias.getScalar i) (integrable_finsetSum _ fun j _ => hint j)
@@ -50,12 +50,13 @@ theorem affine_covariance {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
     (values : Ω → Tensor ℝ [inputs])
     (h : ∀ k, MemLp (fun ω => (values ω).getScalar k) 2 μ)
     (i : Fin leftSize) (j : Fin rightSize) :
-    covariance (fun ω => Tensor.getScalar (Tensor.matvec left (values ω) + leftBias) i)
-      (fun ω => Tensor.getScalar (Tensor.matvec right (values ω) + rightBias) j) μ =
+    covariance (fun ω => Tensor.getScalar (Tensor.matmul left (values ω) + leftBias) i)
+      (fun ω => Tensor.getScalar (Tensor.matmul right (values ω) + rightBias) j) μ =
         ∑ k : Fin inputs, ∑ l : Fin inputs,
           left[(i, k)] * covariance (fun ω => (values ω).getScalar k)
             (fun ω => (values ω).getScalar l) μ * right[(j, l)] := by
-  simp only [Tensor.getScalar_add, Tensor.matvec, Tensor.getScalar_contract_matVec_eq_sum]
+  simp only [Tensor.getScalar_add, Tensor.matmul_matrixVector_eq_contract,
+    Tensor.getScalar_contract_matvec_eq_sum]
   have hleft (k : Fin inputs) := (h k).const_mul (Tensor.get2 left i k)
   have hright (k : Fin inputs) := (h k).const_mul (Tensor.get2 right j k)
   rw [covariance_add_const_left

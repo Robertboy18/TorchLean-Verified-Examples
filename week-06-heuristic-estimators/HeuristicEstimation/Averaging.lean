@@ -34,8 +34,8 @@ open scoped BigOperators
 private theorem sum_dot_eq_zero {n : Nat} {shape : Shape}
     (weights : Fin n → ℝ) (values : Fin n → Tensor ℝ shape) (seed : Tensor ℝ shape)
     (hmean : ∀ coordinate, ∑ i : Fin n, weights i * values i coordinate = 0) :
-    (∑ i : Fin n, weights i * Tensor.Rep.dot (values i) seed) = 0 := by
-  have hdot (i : Fin n) : Tensor.Rep.dot (values i) seed =
+    (∑ i : Fin n, weights i * Tensor.dotProduct (values i) seed) = 0 := by
+  have hdot (i : Fin n) : Tensor.dotProduct (values i) seed =
       ∑ coordinate : shape.Coord, values i coordinate * seed coordinate := by
     rfl
   simp_rw [hdot, Finset.mul_sum, ← mul_assoc]
@@ -77,7 +77,7 @@ private theorem sum_dotList_eq_zero {n : Nat} {shapes : List Shape}
             rfl
           have hsplit (i : Fin n) :
               TensorPack.dotList (values i) (.cons first rest) =
-                Tensor.Rep.dot (values i).head first +
+                Tensor.dotProduct (values i).head first +
                   TensorPack.dotList (values i).tail rest := by
             cases values i
             rfl
@@ -96,7 +96,8 @@ private theorem abs_weighted_sum_le {n : Nat} (weights values bounds : Fin n →
 /-- Under conditional centering, the weighted mean output change equals the weighted mean of
 the graph remainders. The outer weights need not be normalized. -/
 theorem mean_difference {retained discarded : Nat} {data : Type}
-    {inputs outputs : List Shape} (graph : Graph (α := ℝ) data inputs outputs)
+    {inputs : List Shape} {outputs : SnocList Shape}
+    (graph : Graph (α := ℝ) data inputs outputs)
     (weights : Tensor ℝ [retained]) (law : Tensor ℝ [retained, discarded])
     (values : Fin retained → Fin discarded → TensorPack ℝ inputs)
     (reference : Fin retained → TensorPack ℝ inputs) (parameters : data)
@@ -114,7 +115,7 @@ theorem mean_difference {retained discarded : Nat} {data : Type}
   apply Finset.sum_congr rfl
   intro i _
   congr 1
-  simp_rw [Composition.eval_difference graph.toData graph.correct, mul_add, Finset.sum_add_distrib]
+  simp_rw [Composition.eval_difference graph.toData graph.isAdjoint, mul_add, Finset.sum_add_distrib]
   rw [sum_dotList_eq_zero (fun j => law[(i, j)])
     (fun j => Composition.subtract (values i j) (reference i))
     (graph.toData.backpropCtx (reference i) parameters (seed i)) (hmean i), zero_add]
@@ -123,7 +124,8 @@ theorem mean_difference {retained discarded : Nat} {data : Type}
 reference term is averaged over retained states only. With normalized outer weights, both sides
 are expectations. -/
 private theorem mean_error_le_of_bound {retained discarded : Nat} {data : Type}
-    {inputs outputs : List Shape} (graph : Graph (α := ℝ) data inputs outputs)
+    {inputs : List Shape} {outputs : SnocList Shape}
+    (graph : Graph (α := ℝ) data inputs outputs)
     (weights : Tensor ℝ [retained]) (law budget : Tensor ℝ [retained, discarded])
     (values : Fin retained → Fin discarded → TensorPack ℝ inputs)
     (reference : Fin retained → TensorPack ℝ inputs) (parameters : data)
@@ -169,7 +171,8 @@ private theorem mean_error_le_of_bound {retained discarded : Nat} {data : Type}
 retained states alone. One radius pack per retained state must cover every discarded state in
 its row. Producing those radii is a separate, operation-specific job. -/
 theorem mean_error_le {retained discarded : Nat} {data : Type}
-    {inputs outputs : List Shape} (graph : Graph (α := ℝ) data inputs outputs)
+    {inputs : List Shape} {outputs : SnocList Shape}
+    (graph : Graph (α := ℝ) data inputs outputs)
     (weights : Tensor ℝ [retained]) (law : Tensor ℝ [retained, discarded])
     (values : Fin retained → Fin discarded → TensorPack ℝ inputs)
     (reference : Fin retained → TensorPack ℝ inputs) (parameters : data)
@@ -191,16 +194,16 @@ theorem mean_error_le {retained discarded : Nat} {data : Type}
           (graph.toData.eval (reference i) parameters) (seed i))| ≤
       ∑ i : Fin retained, weights.getScalar i *
         Composition.bound graph.toData (reference i) parameters (seed i) (radii i) := by
-  let budget := Tensor.matrix fun i (_ : Fin discarded) =>
+  let budget : Tensor ℝ [retained, discarded] := Tensor.ofCoordFn fun (i, _, _) =>
     Composition.bound graph.toData (reference i) parameters (seed i) (radii i)
   have hbound (i : Fin retained) (j : Fin discarded) :
       |Composition.remainder graph.toData (values i j) (reference i) parameters (seed i)| ≤
         budget[(i, j)] := by
     dsimp only [budget]
-    rw [matrix_entry]
+    rw [ofCoordFn_entry]
     exact Composition.remainder_le_bound graph.toData _ _ _ _ _ (hlocal i j)
   have h := mean_error_le_of_bound graph weights law budget values reference parameters seed
     hweights hlaw hmass hmean hbound
-  simpa only [budget, matrix_entry, ← Finset.sum_mul, hmass, one_mul] using h
+  simpa only [budget, ofCoordFn_entry, ← Finset.sum_mul, hmass, one_mul] using h
 
 end HeuristicEstimation.Averaging

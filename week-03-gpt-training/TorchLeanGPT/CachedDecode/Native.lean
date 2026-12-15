@@ -81,7 +81,7 @@ def layerNorm
 def gelu (input : Buffer) (count : UInt32) : IO Buffer := do
   if (← Buffer.sizeIO input) != count then
     throw <| IO.userError "cached decoder: GELU size mismatch"
-  IO.lazyPure fun _ => Buffer.gelu input
+  IO.lazyPure fun _ => Buffer.gelu input .tanh
 
 end Native
 end CachedDecode

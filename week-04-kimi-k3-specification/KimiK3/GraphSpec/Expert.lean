@@ -46,7 +46,7 @@ theorem below holds for arbitrary expert weights.
 -/
 def initialParams (inputDim hiddenDim outputDim : Nat) :
     TorchLean.TensorPack Float (Params inputDim hiddenDim outputDim) :=
-  TorchLean.TensorPack.zero
+  TorchLean.TensorPack.fill 0
 
 /-- Typed forward expression for one SiTU expert, given input and parameter terms.
 
@@ -84,12 +84,12 @@ def term {Γ : List Shape} (inputDim hiddenDim outputDim : Nat)
     (gateCap upCap : Term Γ []) :
     Term.eval env
         (term inputDim hiddenDim outputDim input gateWeight upWeight downWeight gateCap upCap) =
-      Tensor.vecmat
+      Tensor.matmul
         (SiTU.vector
           (Tensor.item (Term.eval env gateCap))
           (Tensor.item (Term.eval env upCap))
-          (Tensor.vecmat (Term.eval env input) (Term.eval env gateWeight))
-          (Tensor.vecmat (Term.eval env input) (Term.eval env upWeight)))
+          (Tensor.matmul (Term.eval env input) (Term.eval env gateWeight))
+          (Tensor.matmul (Term.eval env input) (Term.eval env upWeight)))
         (Term.eval env downWeight) := by
   -- Expand the graph primitives, then identify the two capped branches with SiTU.
   simp only [term, Term.eval_op, Term.evalArgs, broadcastVecMat_scalar_specFwd,

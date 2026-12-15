@@ -61,11 +61,11 @@ noncomputable def logitGradientFormula {sequenceLength vocabSize : Nat}
     (targets : Fin sequenceLength → Fin vocabSize)
     (supervised : Finset (Fin sequenceLength)) (_hSupervised : supervised.Nonempty) :
     Tensor ℝ [sequenceLength, vocabSize] :=
-  Tensor.dim fun position =>
+  Tensor.stackLeading fun position =>
     if position ∈ supervised then
       Tensor.scale
-        (Tensor.crossEntropyBackward .logits (Tensor.unstack logits position)
-          (Tensor.oneHot vocabSize (targets position)) ⟨0, Nat.one_pos⟩ false)
+        (Tensor.crossEntropyBackwardInput .logits (Tensor.unstack logits position)
+          (Tensor.oneHot vocabSize (Tensor.scalar (targets position))) ⟨0, Nat.one_pos⟩ .sum)
         (1 / supervised.card)
     else
       Tensor.zeros [vocabSize]
@@ -79,10 +79,10 @@ theorem logitGradientFormula_at_supervised {sequenceLength vocabSize : Nat}
     (position : Fin sequenceLength) (hPosition : position ∈ supervised) :
     Tensor.unstack (logitGradientFormula logits targets supervised hSupervised) position =
       Tensor.scale
-        (Tensor.crossEntropyBackward .logits (Tensor.unstack logits position)
-          (Tensor.oneHot vocabSize (targets position)) ⟨0, Nat.one_pos⟩ false)
+        (Tensor.crossEntropyBackwardInput .logits (Tensor.unstack logits position)
+          (Tensor.oneHot vocabSize (Tensor.scalar (targets position))) ⟨0, Nat.one_pos⟩ .sum)
         (1 / supervised.card) := by
-  simp only [logitGradientFormula, Tensor.unstack_dim, ite_eq_left hPosition]
+  simp only [logitGradientFormula, Tensor.unstack_stackLeading, ite_eq_left hPosition]
 
 /-- At every masked position the formula is zero. -/
 theorem logitGradientFormula_at_masked {sequenceLength vocabSize : Nat}
@@ -92,7 +92,7 @@ theorem logitGradientFormula_at_masked {sequenceLength vocabSize : Nat}
     (position : Fin sequenceLength) (hPosition : position ∉ supervised) :
     Tensor.unstack (logitGradientFormula logits targets supervised hSupervised) position =
       Tensor.zeros [vocabSize] := by
-  simp only [logitGradientFormula, Tensor.unstack_dim, ite_eq_right hPosition]
+  simp only [logitGradientFormula, Tensor.unstack_stackLeading, ite_eq_right hPosition]
 
 end Pretraining
 

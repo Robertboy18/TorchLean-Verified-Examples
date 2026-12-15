@@ -25,7 +25,7 @@ theorem. It does not assume that the two output vectors are already close.
 namespace HeuristicEstimation.Softmax
 
 open TorchLean
-open TorchLean.Tensor (getScalarE getScalarE_ofLp)
+open TorchLean.Tensor (vectorToVec vectorToVec_ofLp)
 open scoped BigOperators
 
 /-- One coordinate of an attention output, using the stable tensor softmax. -/
@@ -34,16 +34,14 @@ def output {α : Type} [Storage α] [Context α] {n : Nat}
   Tensor.sum (Tensor.softmax logits ⟨0, Nat.one_pos⟩ * values)
 
 private theorem output_eq_dot {n : Nat} (logits values : Tensor ℝ [n]) :
-    output logits values = innerSL ℝ (getScalarE values) (Vec.softmax (getScalarE logits)) := by
+    output logits values = innerSL ℝ (vectorToVec values) (Vec.softmax (vectorToVec logits)) := by
   rw [output, vector_sum_eq, innerSL_apply_apply, Vec.inner_eq_sum_mul]
   apply Finset.sum_congr rfl
   intro i _
   rw [Tensor.getScalar_mul]
-  have h := congrArg (fun v : Vec n => v i) (TorchLean.Softmax.getScalarE_vec logits)
-  rw [Tensor.softmax_zero_vec]
-  change _ * values.getScalar i = values.getScalar i * _
-  rw [← h]
-  rw [getScalarE_ofLp, mul_comm]
+  have h := congrArg (fun v : Vec n => v i) (TorchLean.Softmax.vectorToVec_vec logits)
+  simp only [vectorToVec_ofLp] at h
+  rw [Tensor.softmax_zero_vec, vectorToVec_ofLp, ← h, mul_comm]
 
 private theorem weighted_jvp_le {n : Nat} (logits direction values : Vec (n + 1))
     (V ε : ℝ) (hv : ∀ i, |values i| ≤ V) (hd : ∀ i, |direction i| ≤ ε) :
@@ -52,10 +50,10 @@ private theorem weighted_jvp_le {n : Nat} (logits direction values : Vec (n + 1)
   let p := Vec.softmax logits
   let center := inner ℝ p direction
   have hp : ∀ i, 0 < p i := fun i => by
-    simp only [p, Vec.softmax, PiLp.toLp_apply]
+    simp only [p, Vec.softmax_apply]
     exact div_pos (Real.exp_pos _) (Vec.sumExp_pos _)
   have hsum : ∑ i, p i = 1 := by
-    simp only [p, Vec.softmax, PiLp.toLp_apply]
+    simp only [p, Vec.softmax_apply]
     rw [← Finset.sum_div]
     exact div_self (Vec.sumExp_ne_zero _)
   have hcenter : |center| ≤ ε := by
@@ -84,6 +82,7 @@ private theorem weighted_jvp_le {n : Nat} (logits direction values : Vec (n + 1)
           ((abs_nonneg _).trans (hv i))
       _ = _ := by ring
   rw [innerSL_apply_apply, Vec.inner_eq_sum_mul]
+  simp only [Vec.softmaxJVP_apply]
   change |∑ i, values i * (p i * (direction i - center))| ≤ _
   calc
     _ ≤ ∑ i, |values i * (p i * (direction i - center))| :=
@@ -97,9 +96,9 @@ theorem output_sub_le {n : Nat} (logits approximate values : Tensor ℝ [n + 1])
     (V ε : ℝ) (hv : ∀ i, |values.getScalar i| ≤ V)
     (hlogits : ∀ i, |approximate.getScalar i - logits.getScalar i| ≤ ε) :
     |output approximate values - output logits values| ≤ 2 * V * ε := by
-  let x := getScalarE logits
-  let y := getScalarE approximate
-  let v := getScalarE values
+  let x := vectorToVec logits
+  let y := vectorToVec approximate
+  let v := vectorToVec values
   let path : ℝ → Vec (n + 1) := AffineMap.lineMap x y
   let f := fun t : ℝ => innerSL ℝ v (Vec.softmax (path t))
   let derivative := fun t : ℝ => innerSL ℝ v (Vec.softmaxJVP (path t) (y - x))
@@ -111,7 +110,8 @@ theorem output_sub_le {n : Nat} (logits approximate values : Tensor ℝ [n + 1])
     exact congrArg (innerSL ℝ v) (Vec.softmaxJVP_eq_deriv _ _)
   have hbound (t : ℝ) : ‖derivative t‖ ≤ 2 * V * ε := by
     rw [Real.norm_eq_abs]
-    exact weighted_jvp_le (path t) (y - x) v V ε hv hlogits
+    exact weighted_jvp_le (path t) (y - x) v V ε (fun i => by simpa [v] using hv i)
+      (fun i => by simpa [x, y] using hlogits i)
   have h := Convex.norm_image_sub_le_of_norm_hasDerivWithin_le
     (f := f) (f' := derivative) (s := Set.Icc (0 : ℝ) 1)
     (fun t _ => (hf t).hasDerivWithinAt) (fun t _ => hbound t)

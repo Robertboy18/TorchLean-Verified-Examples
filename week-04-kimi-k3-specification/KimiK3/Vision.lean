@@ -13,10 +13,10 @@ public import TorchLean.Tensor.Einops.Elab.Einsum
 public import TorchLean.Tensor.Einops.Elab.Transform
 public import TorchLean.Tensor.Literal
 public import TorchLean.Tensor.Erf
-import TorchLean.Tensor.Reduce.Real
+import TorchLean.Tensor.Reduce.Sum
 public import TorchLean.Tensor.Elementwise
 public import TorchLean.Tensor.Layers.Activation
-import TorchLean.Tensor.LinearAlgebra.Real
+import TorchLean.Tensor.LinearAlgebra.Matrix
 
 /-!
 # MoonViT-V2 specification
@@ -60,6 +60,7 @@ namespace KimiK3
 open TorchLean
 open FloatLib.Numerics (MathFunctions)
 open Tensor
+open scoped TorchLean.Einops
 
 namespace MoonViT
 
@@ -111,7 +112,8 @@ def interpolationWeight (source target i a : Nat) : α :=
 
 /-- One-axis bilinear resize matrix, from `source` positions to `target` positions. -/
 def interpolationMatrix (source target : Nat) : Tensor α [target, source] :=
-  Tensor.dim fun i => Tensor.dim fun a => Tensor.scalar (interpolationWeight source target i a)
+  Tensor.stackLeading fun i => Tensor.stackLeading fun a =>
+    Tensor.scalar (interpolationWeight source target i a)
 
 /-- Bilinear resize of a `sourceRows × sourceColumns` table to `rows × columns`.
 
@@ -131,7 +133,7 @@ def resizeTable {sourceRows sourceColumns rows columns width : Nat}
     simp [Shape.size]
   let alongRows : Tensor α [rows, sourceColumns, width] :=
     Tensor.reshape (Tensor.matmul rowWeights (Tensor.reshape table _ hFlat)) _ hUnflat
-  Tensor.dim fun row => Tensor.matmul columnWeights (Tensor.unstack alongRows row)
+  Tensor.stackLeading fun row => Tensor.matmul columnWeights (Tensor.unstack alongRows row)
 
 /-- Frequency `1 / base ^ (index / half)` of the sine-cosine frame embedding. -/
 def frameFrequency (width index : Nat) : α :=
@@ -142,7 +144,7 @@ def frameFrequency (width index : Nat) : α :=
 Frame `f` stores `sin (f * ω_k)` in its first `width / 2` coordinates and `cos (f * ω_k)` in the
 rest. -/
 def frameTable (width : Nat) : Tensor α [maxFrames, width] :=
-  Tensor.dim fun frame => Tensor.dim fun k => Tensor.scalar <|
+  Tensor.stackLeading fun frame => Tensor.stackLeading fun k => Tensor.scalar <|
     if k.val < width / 2 then
       MathFunctions.sin ((frame.val : α) * frameFrequency width k.val)
     else
@@ -155,7 +157,7 @@ def frameEmbedding (frames width : Nat) (hFrames : frames ≤ maxFrames) :
   if frames = 1 then
     Tensor.full [frames, width] 0
   else
-    Tensor.dim fun frame =>
+    Tensor.stackLeading fun frame =>
       Tensor.unstack (frameTable width) ⟨frame.val, lt_of_lt_of_le frame.isLt hFrames⟩
 
 /-- Rotary angle of head coordinate `coordinate` at patch position `(row, column)`.
@@ -174,13 +176,13 @@ heads. Token `p` sits at row `(p % (rows * columns)) / columns` and column `p % 
 released code tabulates these angles for rows and columns up to `512` and asserts that bound. -/
 def ropeTable (f : α → α) (frames rows columns heads headDim : Nat) :
     Tensor α [frames * rows * columns, heads * headDim] :=
-  Tensor.dim fun token => Tensor.dim fun k => Tensor.scalar <|
+  Tensor.stackLeading fun token => Tensor.stackLeading fun k => Tensor.scalar <|
     f (ropeAngle headDim ((token.val % (rows * columns)) / columns) (token.val % columns)
       (k.val % headDim))
 
 /-- Fixed matrix sending each coordinate pair `(x₀, x₁)` to `(-x₁, x₀)`. -/
 def pairRotation (width : Nat) : Tensor α [width, width] :=
-  Tensor.dim fun m => Tensor.dim fun k => Tensor.scalar <|
+  Tensor.stackLeading fun m => Tensor.stackLeading fun k => Tensor.scalar <|
     if k.val % 2 = 0 ∧ m.val = k.val + 1 then -1
     else if m.val % 2 = 0 ∧ k.val = m.val + 1 then 1
     else 0
@@ -207,7 +209,7 @@ def embedPatches {frames rows columns patchFeatures sourceRows sourceColumns hid
   let projected := einsum patches, patchWeight
     "frame row column pixel, pixel feature -> frame row column feature"
   let spatial := Tensor.repeatLeading frames (resizeTable rowWeights columnWeights positionWeight)
-  let temporal := Tensor.dim fun frame =>
+  let temporal := Tensor.stackLeading fun frame =>
     Tensor.repeatLeading rows (Tensor.repeatLeading columns (Tensor.unstack frameRows frame))
   projected + spatial + temporal
 
@@ -232,7 +234,7 @@ theorem get2_matMul_pairRotation_even {tokens width : Nat} (x : Tensor ℝ [toke
   · simp [pairRotation]
   · intro m _ hm
     have hm' : m.val ≠ 2 * j + 1 := fun h => hm (Fin.ext h)
-    simp only [pairRotation, Tensor.get2_dim]
+    simp only [pairRotation, Tensor.get2_stackLeading]
     split_ifs with h₁ h₂ <;> first | omega | simp
   · simp
 
@@ -245,7 +247,7 @@ theorem get2_matMul_pairRotation_odd {tokens width : Nat} (x : Tensor ℝ [token
   · simp [pairRotation]
   · intro m _ hm
     have hm' : m.val ≠ 2 * j := fun h => hm (Fin.ext h)
-    simp only [pairRotation, Tensor.get2_dim]
+    simp only [pairRotation, Tensor.get2_stackLeading]
     split_ifs with h₁ h₂ <;> first | omega | simp
   · simp
 
@@ -316,7 +318,7 @@ theorem interpolationWeight_self (n i a : Nat) (hi : i < n) :
 /-- Entries of the resize matrix for an axis kept at its own length. -/
 theorem get2_interpolationMatrix_self (n : Nat) (i a : Fin n) :
     Tensor.get2 (interpolationMatrix n n : Tensor ℝ [n, n]) i a = if a = i then 1 else 0 := by
-  simp only [interpolationMatrix, Tensor.get2_dim]
+  simp only [interpolationMatrix, Tensor.get2_stackLeading]
   rw [interpolationWeight_self n i a i.isLt]
   simp [Fin.ext_iff]
 
@@ -369,12 +371,13 @@ def attention (block : Block α heads hiddenDim headDim intermediateDim)
   let query := applyRope cosTable sinTable (Tensor.unstack packed 0)
   let key := applyRope cosTable sinTable (Tensor.unstack packed 1)
   let value := Tensor.unstack packed 2
-  let queryHeads := MultiHeadAttention.splitHeads query heads headDim rfl
-  let keyHeads := MultiHeadAttention.splitHeads key heads headDim rfl
-  let valueHeads := MultiHeadAttention.splitHeads value heads headDim rfl
+  let queryHeads := MultiheadAttention.splitHeads query heads headDim rfl
+  let keyHeads := MultiheadAttention.splitHeads key heads headDim rfl
+  let valueHeads := MultiheadAttention.splitHeads value heads headDim rfl
   let scale := 1 / (if headDim = 0 then 1 else Context.sqrtNat headDim)
-  let attended := Tensor.attention (batch := [heads]) queryHeads keyHeads valueHeads scale
-  Tensor.matmul (MultiHeadAttention.combineHeads attended) block.outputWeight
+  let attended :=
+    Tensor.scaledDotProductAttention (batch := [heads]) queryHeads keyHeads valueHeads scale
+  Tensor.matmul (MultiheadAttention.combineHeads attended) block.outputWeight
 
 /-- Bias-free MLP with PyTorch's tanh GELU (`PytorchGELUTanh`). -/
 def feedForwardPass (feedForward : MLP α hiddenDim intermediateDim hiddenDim)
@@ -534,7 +537,7 @@ def forwardChunks [Erf α] (model : Model α cfg patchFeatures) {chunks : Nat}
     (hSpatial : 0 < (rows * cfg.mergeHeight) * (columns * cfg.mergeWidth))
     (hHidden : 0 < cfg.hiddenDim) (hText : 0 < cfg.textHiddenDim) :
     Tensor α [chunks, rows * columns, cfg.textHiddenDim] :=
-  Tensor.dim fun chunk =>
+  Tensor.stackLeading fun chunk =>
     model.forward (Tensor.unstack video chunk) hFrames hMaxFrames hSpatial hHidden hText
 
 /-- Each chunk's tokens depend only on that chunk. -/

@@ -417,7 +417,7 @@ theorem tensorMatmul_batchInvariant {β : Type} [TorchLean.Storage β] {B C K Ou
   unfold tensorBatchedMatmul
   apply matmul_batchInvariant
   · intro k
-    simp only [tensorRow, Tensor.get2, hrow]
+    simp only [tensorRow, Tensor.get2_eq_getScalar_unstack, hrow]
   · intro k
     rfl
 
@@ -947,14 +947,14 @@ structure NativeForwardCert (α : Type) [Storage α] [Context α]
   mask : Option (Tensor Bool [nQ, nK])
   runtimeOut : Tensor α [nQ, dModel]
   runtime_refines_spec :
-    runtimeOut = Tensor.attention (batch := []) query key value
+    runtimeOut = Tensor.scaledDotProductAttention (batch := []) query key value
       (1 / if dModel = 0 then 1 else Context.sqrtNat dModel) mask
 
 /-- The certified native output equals standard scaled dot-product attention. -/
 theorem NativeForwardCert.refines_scaledDotProduct
     {α : Type} [Storage α] [Context α] {nQ nK dModel : Nat}
     (cert : NativeForwardCert α (nQ := nQ) (nK := nK) (dModel := dModel)) :
-    cert.runtimeOut = Tensor.attention (batch := []) cert.query cert.key cert.value
+    cert.runtimeOut = Tensor.scaledDotProductAttention (batch := []) cert.query cert.key cert.value
       (1 / if dModel = 0 then 1 else Context.sqrtNat dModel) cert.mask :=
   cert.runtime_refines_spec
 
@@ -1417,8 +1417,8 @@ structure IRDecoderConfig
     (State Token : Type) where
   graph : IR.Graph
   payload : IR.Payload α
-  inputOf : State -> Op.Value α
-  choose : Except String (List (Op.Value α)) -> Token
+  inputOf : State -> ErasedValue α
+  choose : Except String (List (ErasedValue α)) -> Token
   update : State -> Token -> State
   referenceStep : State -> Token × State
   referenceStep_eq_eval :

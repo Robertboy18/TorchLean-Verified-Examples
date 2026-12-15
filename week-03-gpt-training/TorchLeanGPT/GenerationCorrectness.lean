@@ -60,7 +60,7 @@ def StepCertified
     0 < margin ∧
     HasLogitMargin (ideal history) winner margin ∧
     2 * error < margin ∧
-    distance (linfNorm (α := ℝ)) (ideal history) (approximate history) ≤ error
+    distance (Tensor.maxAbs (α := ℝ)) (ideal history) (approximate history) ≤ error
 
 /-- The one-step certificate preserves the next greedy token. -/
 theorem argmax_eq_of_step_certified
@@ -140,7 +140,7 @@ theorem greedy_eq_of_linf_error_lt_half_margin
       HasLogitMargin (ideal history) (winner history) (margin history))
     (herrorSmall : ∀ history, 2 * error history < margin history)
     (herror : ∀ history,
-      distance (linfNorm (α := ℝ)) (ideal history) (approximate history) ≤
+      distance (Tensor.maxAbs (α := ℝ)) (ideal history) (approximate history) ≤
         error history) :
     ∀ steps history, greedy approximate steps history = greedy ideal steps history := by
   apply greedy_eq_of_argmax_eq

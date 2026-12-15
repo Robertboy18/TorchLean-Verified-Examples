@@ -9,6 +9,7 @@ module
 public import KimiK3.Common
 public import KimiK3.GraphSpec.Core
 public import TorchLean.Tensor.LinearAlgebra.Algorithms
+public import TorchLean.NN.Ops.Pure
 
 /-!
 # Tensor operations used by the K3 equations
@@ -37,13 +38,13 @@ def binary {s t u : Shape}
 def zero (s : Shape) : PrimOp [] s := ⟨fun _ => Tensor.full s 0⟩
 
 def add (s : Shape) : PrimOp [s, s] s :=
-  binary fun a b => Ops.pureApply (.add .scalar) inferInstance (a, b, ())
+  binary fun a b => (Ops.pureApplyAll (.add .scalar) (a, b, ())).1
 
 def sub (s : Shape) : PrimOp [s, s] s :=
-  binary fun a b => Ops.pureApply (.sub .scalar) inferInstance (a, b, ())
+  binary fun a b => (Ops.pureApplyAll (.sub .scalar) (a, b, ())).1
 
 def mul (s : Shape) : PrimOp [s, s] s :=
-  binary fun a b => Ops.pureApply (.mul .scalar) inferInstance (a, b, ())
+  binary fun a b => (Ops.pureApplyAll (.mul .scalar) (a, b, ())).1
 
 @[simp] theorem zero_specFwd {α : Type} [Storage α] [Context α] (s : Shape) :
     (zero s).specFwd (.nil : TensorPack α []) = Tensor.full s 0 := rfl
@@ -88,15 +89,16 @@ def swapAdjacentAtDepth (s : Shape) (depth : Nat) : PrimOp [s] (s.swapAdjacentAt
     (swapAdjacentAtDepth s depth).specFwd (.cons x .nil) =
       Tensor.permute x (s.adjacentSwap depth) _ (s.permute_adjacentSwap depth).symm := rfl
 
-def reduceSum (s : Shape) (axis : Nat) : PrimOp [s] (s.eraseIdx axis) :=
-  unary fun x => Tensor.reduceDimWith Tensor.sum s axis x
+def reduceSum (s : Shape) (axis : Nat) [Shape.AxisInBounds axis s] :
+    PrimOp [s] (s.eraseIdx axis) :=
+  unary fun x => Tensor.reduceAxisWith Tensor.sum s axis x
 
 namespace Internal
 
 def vecMatCommonBatchSpec {α : Type} [Storage α] [Context α] {rows columns : Nat}
     (batch : Shape) (vectors : Tensor α (batch ++ [rows]))
     (matrices : Tensor α (batch ++ [rows, columns])) : Tensor α (batch ++ [columns]) :=
-  Tensor.zipEach batch [columns] Tensor.vecmat vectors matrices
+  Tensor.zipEach batch [columns] (fun vector matrix => Tensor.matmul vector matrix) vectors matrices
 
 def rmsNormVectorSpec {α : Type} [Storage α] [Context α] {width : Nat}
     (hWidth : 0 < width) (input gamma : Tensor α [width]) : Tensor α [width] :=

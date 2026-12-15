@@ -9,7 +9,7 @@ public import TorchLeanGPT.CausalTraining
 public import TorchLeanGPT.Batching
 public import TorchLeanGPT.Validation
 public import TorchLeanGPT.DialogueRecords
-public import LeanProfiler
+public import TorchLean.NN.Profiler.Run
 public import TorchLean.NN.Checkpoint
 public import TorchLean.NN.Module
 public import TorchLean.NN.Module.Command
@@ -36,8 +36,8 @@ A run writes:
 * a passport with the model dimensions, parameter count, backend profile, data paths, and the
   Lean theorem names that apply
 
-Set `LEAN_PROFILE=1` to add a LeanProfiler trace and summary. Without it, no profiling events are
-kept.
+Set `TORCHLEAN_PROFILE=DIR` to profile the run with TorchLean's profiler, which then writes a
+Perfetto trace and a summary into `DIR`. Without it, no profiling events are kept.
 -/
 
 @[expose] public section
@@ -151,7 +151,7 @@ def usage : String :=
     , "      subtract X per occurrence among the last N ids, prompt included"
     , "      (default 1.05 over 64 ids; --repeat-penalty 0 disables it)"
     , ""
-    , "Set LEAN_PROFILE=1 to write LeanProfiler trace and summary JSON files."
+    , "Set TORCHLEAN_PROFILE=DIR to write a profiler trace and summary into DIR."
     ]
 
 /-- Reject non-finite command-line values before they reach training or sampling. -/
@@ -180,6 +180,23 @@ def parseModelConfigFor (command : String) (args : List String) (base : ModelCon
     { context, vocab, width, heads, layers, dropout }
   CLI.orThrow command model.validate
   pure (model, args)
+
+/--
+Parse two optional path flags that must appear together if either one is present.
+
+It suits paired artifacts such as a tokenizer's vocabulary and merge files, where one path alone
+is not meaningful.
+-/
+def takePairedPathFlags
+    (arguments : List String)
+    (firstKey secondKey : String) :
+    Except String ((Option System.FilePath × Option System.FilePath) × List String) := do
+  let (firstPath?, arguments) ← CLI.takePathFlag? arguments firstKey
+  let (secondPath?, arguments) ← CLI.takePathFlag? arguments secondKey
+  match firstPath?, secondPath? with
+  | some _, none => throw s!"--{firstKey} requires --{secondKey}"
+  | none, some _ => throw s!"--{secondKey} requires --{firstKey}"
+  | _, _ => pure ((firstPath?, secondPath?), arguments)
 
 /-- Parse training, artifact, tokenizer, and generation options. -/
 def RunConfig.parse (seed : Nat) (args : List String) : IO RunConfig := do
@@ -225,9 +242,9 @@ def RunConfig.parse (seed : Nat) (args : List String) : IO RunConfig := do
   let (valBin, args) ← CLI.orThrow exeName <|
     CLI.takePathFlag args "val-bin" (defaultDataDir / "val.bin")
   let ((trainMask?, valMask?), args) ← CLI.orThrow exeName <|
-    CLI.takePairedPathFlags args "train-mask" "val-mask"
+    takePairedPathFlags args "train-mask" "val-mask"
   let ((trainRecords?, valRecords?), args) ← CLI.orThrow exeName <|
-    CLI.takePairedPathFlags args "train-records" "val-records"
+    takePairedPathFlags args "train-records" "val-records"
   if trainMask?.isSome != trainRecords?.isSome then
     throw <| IO.userError <|
       s!"{exeName}: target masks and dialogue records must be supplied together"
@@ -247,7 +264,7 @@ def RunConfig.parse (seed : Nat) (args : List String) : IO RunConfig := do
     CLI.takePathFlag args "passport"
       "week-03-gpt-training/artifacts/run-passport.json"
   let ((tokenizerVocab?, tokenizerMerges?), args) ← CLI.orThrow exeName <|
-    CLI.takePairedPathFlags args "tokenizer-vocab" "tokenizer-merges"
+    takePairedPathFlags args "tokenizer-vocab" "tokenizer-merges"
   let (prompt, args) ← CLI.orThrow exeName <|
     CLI.takeFlagValue args "prompt" "The meaning of verification is"
   let (generate, args) ← CLI.orThrow exeName <| CLI.takeNatFlag args "generate" 0
@@ -473,9 +490,9 @@ def causalLmTokenBatchFromShard
     (shard : TokenShard) (seed step : Nat) (padId : Nat := 0) :
     Tensor (Fin vocab) [batch, seqLen] × Tensor (Fin vocab) [batch, seqLen] :=
   let offsetAt := Text.Corpus.randomBatchOffsets shard.size seqLen batch seed step
-  (Tensor.dim fun bi => Tensor.ofFn fun i =>
+  (Tensor.stackLeading fun bi => Tensor.ofFn fun i =>
       Fin.ofNat vocab (shard.getD (offsetAt.getScalar bi + i.val) padId),
-    Tensor.dim fun bi => Tensor.ofFn fun i =>
+    Tensor.stackLeading fun bi => Tensor.ofFn fun i =>
       Fin.ofNat vocab (shard.getD (offsetAt.getScalar bi + i.val + 1) padId))
 
 /-- The dialogue record sampled for one batch row at one optimizer step. -/
@@ -529,11 +546,11 @@ def causalLmMaskedTokenBatchFromRecords
   let rows := recordBatchRows shard targetMask records seed step padId batch seqLen
   let activeWeight := activeRowWeight rows.2.2
   let rowWeights := rows.2.2.map (fun active => if active then activeWeight else 0)
-  (Tensor.dim fun bi => Tensor.ofFn fun i =>
+  (Tensor.stackLeading fun bi => Tensor.ofFn fun i =>
       Fin.ofNat vocab (rows.1.getD (bi.val * seqLen + i.val) padId),
-    Tensor.dim fun bi => Tensor.ofFn fun i =>
+    Tensor.stackLeading fun bi => Tensor.ofFn fun i =>
       Fin.ofNat vocab (rows.2.1.getD (bi.val * seqLen + i.val) padId),
-    Tensor.dim fun bi => Tensor.ofFn fun i =>
+    Tensor.stackLeading fun bi => Tensor.ofFn fun i =>
       ofFloat (rowWeights.getD (bi.val * seqLen + i.val) 0.0))
 
 /-! ## Targets and loss masks of the batches the trainer builds -/
@@ -547,7 +564,7 @@ theorem causalLmTokenBatchFromShard_get
     (batchTensors.1.unstack bi).getScalar i = Fin.ofNat vocab (shard.getD (start + i.val) padId) ∧
       (batchTensors.2.unstack bi).getScalar i =
         Fin.ofNat vocab (shard.getD (start + i.val + 1) padId) := by
-  simp only [causalLmTokenBatchFromShard, Tensor.unstack_dim, Tensor.getScalar_ofFn, and_self]
+  simp only [causalLmTokenBatchFromShard, Tensor.unstack_stackLeading, Tensor.getScalar_ofFn, and_self]
 
 /-- Batch entry `bi`, row `i` is packed at array index `bi * seqLen + i`. -/
 theorem recordBatchRows_getElem?
@@ -595,7 +612,7 @@ theorem causalLmMaskedTokenBatchFromRecords_get
         ofFloat (if row.2.2 then weight else 0) := by
   obtain ⟨hInputs, hTargets, hEnabled⟩ :=
     recordBatchRows_getElem? shard targetMask records seed step padId batch seqLen bi i
-  simp only [causalLmMaskedTokenBatchFromRecords, Tensor.unstack_dim,
+  simp only [causalLmMaskedTokenBatchFromRecords, Tensor.unstack_stackLeading,
     Tensor.getScalar_ofFn, Array.getD_eq_getD_getElem?, Array.getElem?_map]
   rw [hInputs, hTargets, hEnabled, Option.getD_some, Option.getD_some, Option.map_some,
     Option.getD_some]
@@ -720,8 +737,8 @@ namespace Run
 
 /-- Save the live parameters in TorchLean's shape-indexed checkpoint format. -/
 def saveModelParams {β : Type} [Storage β] {shapes inputs data : List Shape}
-    (module : Module.Objective Float β shapes inputs data) (path : System.FilePath) : IO Unit := do
-  Checkpoint.State.save (← module.runtime.state) path
+    (module : nn.ObjectiveModule Float β shapes inputs data) (path : System.FilePath) : IO Unit := do
+  Checkpoint.State.save (← module.state) path
 
 private def readLegacyStateTensors (records : Array Lean.Json) :
     (shapes : List Shape) → Nat → Except String (TensorPack Float shapes)
@@ -738,7 +755,7 @@ private def readLegacyStateTensors (records : Array Lean.Json) :
 
 /-- Restore model parameters, including the formats used by the original Week 3 runs. -/
 @[no_expose] def loadModelParams {β : Type} [Storage β] {shapes inputs data : List Shape}
-    (module : Module.Objective Float β shapes inputs data) (path : System.FilePath) : IO Unit := do
+    (module : nn.ObjectiveModule Float β shapes inputs data) (path : System.FilePath) : IO Unit := do
   let header ← IO.FS.withFile path .read fun handle => handle.read 7
   let state ←
     if header == Checkpoint.stateFormat.magic then
@@ -763,7 +780,7 @@ private def readLegacyStateTensors (records : Array Lean.Json) :
       unless tensors.size == shapes.length do
         throw <| IO.userError "checkpoint tensor count does not match the model"
       IO.ofExcept (readLegacyStateTensors tensors shapes 0)
-  module.runtime.loadState state
+  module.setState state
 
 /-- Create the parent directory of an output file if it is missing. -/
 def ensureParent (path : System.FilePath) : IO Unit :=
@@ -779,9 +796,26 @@ def floatJson (value : Float) : Lean.Json :=
 
 /-- Name of the backend profile selected by the runtime options. -/
 def backendProfileName (opts : Session.Config) : String :=
-  match opts.resolveBackendProfile with
-  | .ok profile => profile.name
-  | .error _ => "unresolved"
+  opts.backend.profile.name
+
+/-- Run `action` as a user span named `name` of TorchLean's profiler (`Profiler.scope`), tagged
+with the device, scalar type and backend that are given; `step` is the training step it belongs
+to. Outside a profiler run this runs `action` alone. -/
+def profileSpan {α : Type} (name : String) (action : IO α)
+    (device? dtype? backend? : Option String := none) (step : Option Nat := none) : IO α :=
+  let tags : Profiler.Tags :=
+    [(Profiler.Dim.device, device?), (.dtype, dtype?), (.backend, backend?)].filterMap
+      fun (d, v) => v.map (d, ·)
+  Profiler.scope { kind := .user, name, tags } action (step := step)
+
+/-- Run `action` under TorchLean's profiler when `TORCHLEAN_PROFILE` or
+`TORCHLEAN_PROFILE_SUMMARY` names a directory (`Profiler.Config.fromEnv`); the trace names the
+process `name` unless `TORCHLEAN_PROFILE_PROCESS_NAME` is set. Otherwise run `action` alone. -/
+def withProfiler (name : String) (action : IO UInt32) : IO UInt32 := do
+  let some config ← Profiler.Config.fromEnv | action
+  let named := (← IO.getEnv "TORCHLEAN_PROFILE_PROCESS_NAME").isSome
+  let config := if named then config else { config with processName := name }
+  return (← Profiler.run config action).1
 
 /--
 Decoding settings of a run's optional completion.
@@ -947,7 +981,7 @@ renamed into place only after both payloads, the metric snapshot, and the manife
 def saveTrainingCheckpoint
     {β : Type} [Storage β] {stateShapes inputShapes dataInputShapes : List Shape}
     (cfg : RunConfig) (opts : Session.Config)
-    (module : Module.Objective Float β stateShapes inputShapes dataInputShapes)
+    (module : nn.ObjectiveModule Float β stateShapes inputShapes dataInputShapes)
     (data : DatasetIdentity)
     (root : System.FilePath) (completedStep : Nat)
     (points : Array MetricPoint) : IO System.FilePath := do
@@ -976,7 +1010,7 @@ def saveTrainingCheckpoint
 def loadTrainingCheckpoint
     {β : Type} [Storage β] {stateShapes inputShapes dataInputShapes : List Shape}
     (cfg : RunConfig) (opts : Session.Config)
-    (module : Module.Objective Float β stateShapes inputShapes dataInputShapes)
+    (module : nn.ObjectiveModule Float β stateShapes inputShapes dataInputShapes)
     (data : DatasetIdentity)
     (path : System.FilePath) : IO (Nat × System.FilePath) := do
   let directory ← resolveCheckpointDirectory path
@@ -1094,7 +1128,7 @@ def tokenBatchTensor
     Tensor (Fin cfg.vocabularySize) (cfg.tokenShape [batch]) :=
   let row := (tokens.take cfg.sequenceLength ++
     List.replicate (cfg.sequenceLength - Nat.min tokens.length cfg.sequenceLength) 0).toArray
-  Tensor.dim fun _ => Tensor.ofFn fun position =>
+  Tensor.stackLeading fun _ => Tensor.ofFn fun position =>
     Fin.ofNat cfg.vocabularySize (row.getD position.val 0)
 
 /--
@@ -1146,7 +1180,7 @@ partial def generateIds
               (ids.drop (ids.length - Nat.min ids.length generation.repeatWindow)).toArray
           let recentTensor : Tensor Nat [recent.size] := Tensor.ofFn fun i => recent[i]
           let nextToken ← CLI.orThrow exeName <|
-            Text.next scores generation generatedSoFar recentTensor
+            Text.nextToken scores generation generatedSoFar recentTensor
           if stopToken? = some nextToken.val then
             pure ids
           else
@@ -1157,9 +1191,8 @@ partial def generateIds
 def loadTokenizer? (cfg : RunConfig) : IO (Option Text.GPT2BPE.Tokenizer) :=
   match cfg.tokenizerVocab?, cfg.tokenizerMerges? with
   | some vocab, some merges =>
-      some <$> LeanProfiler.span "tokenizer.load"
+      some <$> profileSpan "tokenizer.load"
         (Text.GPT2BPE.load vocab merges (progress := true) (label := exeName))
-        (metadata := { phase := some "data", activity := some "tokenizer" })
   | _, _ => pure none
 
 /-- Generate and print one completion when tokenizer assets were supplied. -/
@@ -1168,13 +1201,9 @@ def printCompletion
     [NeZero modelCfg.vocabularySize]
     (predict : Predictor modelCfg runCfg.batch) (tokenizer : Text.GPT2BPE.Tokenizer) : IO Unit := do
   let promptIds ← CLI.orThrow exeName <| Text.GPT2BPE.encode tokenizer runCfg.prompt
-  let outputIds ← LeanProfiler.span "generation.complete"
+  let outputIds ← profileSpan "generation.complete"
     (generateIds modelCfg runCfg.batch predict promptIds.toList runCfg.generate
       runCfg.temperature runCfg.topK runCfg.seed runCfg.repeatPenalty runCfg.repeatWindow)
-    (metadata :=
-      { phase := some "generation"
-        activity := some "autoregressive"
-        stepIndex := some runCfg.generate })
   let output ← CLI.orThrow exeName <| Text.GPT2BPE.decode tokenizer outputIds.toArray
   IO.println "\n--- completion ---"
   IO.println output
@@ -1202,44 +1231,37 @@ def optimizeObjective
       TensorPack Float inputShapes × TensorPack (Fin cfg.vocabularySize) dataInputShapes) :
     IO (TorchLean.ParamList Float
       model.stateShapes) := do
-  let module ← LeanProfiler.span "model.initialize"
-    (Module.instantiate trainDef opts (α := Float))
-    (metadata :=
-      { phase := some "initialization"
-        activity := some "parameters"
-        backend := some (backendProfileName opts)
-        dtype := some "Float"
-        device := some opts.device.cliName })
+  let module ← profileSpan "model.initialize"
+    (nn.ObjectiveModule.instantiate trainDef opts (α := Float))
+    (backend? := some (backendProfileName opts))
+    (dtype? := some "Float")
+    (device? := some opts.device.cliName)
   match runCfg.loadParams? with
   | none => pure ()
   | some checkpoint =>
-      LeanProfiler.span "checkpoint.load"
+      profileSpan "checkpoint.load"
         (loadModelParams module checkpoint)
-        (metadata := { phase := some "checkpoint", activity := some "load" })
 
-  let optimizer := TorchLean.Optimizer.adamw
+  let optimizer := optim.Optimizer.adamW
     (α := Float) (paramShapes := model.stateShapes)
-    runCfg.learningRate runCfg.weightDecay 0.9 0.999 1e-8
-  let optimizerState ← LeanProfiler.span "optimizer.initialize"
-    (module.runtime.initOptimizer optimizer)
-    (metadata :=
-      { phase := some "initialization"
-        activity := some "adamw"
-        device := some opts.device.cliName })
+    { lr := runCfg.learningRate, weightDecay := runCfg.weightDecay, betas := (0.9, 0.999)
+      eps := 1e-8 }
+  let optimizerState ← profileSpan "optimizer.initialize"
+    (module.initOptimizer optimizer)
+    (device? := some opts.device.cliName)
   let optimizerStateRef ← IO.mkRef optimizerState
   let metricPoints ← IO.mkRef (#[] : Array MetricPoint)
-  let schedule := Trainer.Scheduler.Config.warmupCosine
+  let schedule := Trainer.Schedule.warmupCosine
     runCfg.learningRate runCfg.minLearningRate runCfg.warmupSteps runCfg.steps
-  let parameters := (Module.Objective.runtime module).trainer.state
+  let parameters := ScalarTrainer.state module
   let evaluator ← ObjectiveDef.evaluator
     evalDef opts parameters
 
   let startStep ← match runCfg.resume? with
     | none => pure 0
     | some checkpoint => do
-        let (completed, directory) ← LeanProfiler.span "checkpoint.resume"
+        let (completed, directory) ← profileSpan "checkpoint.resume"
           (loadTrainingCheckpoint runCfg opts module data checkpoint)
-          (metadata := { phase := some "checkpoint", activity := some "resume" })
         IO.println s!"resumed checkpoint: {directory} (completed_step={completed})"
         pure completed
 
@@ -1250,13 +1272,10 @@ def optimizeObjective
       pure (Tensor.item loss)
     pure (losses.foldl (· + ·) 0.0 / Float.ofNat losses.length)
 
-  let initialValidation ← LeanProfiler.span "evaluation.validation"
+  let initialValidation ← profileSpan "evaluation.validation"
     (evaluate startStep)
-    (metadata :=
-      { phase := some "evaluation"
-        activity := some "validation"
-        stepIndex := some startStep
-        device := some opts.device.cliName })
+    (step := some startStep)
+    (device? := some opts.device.cliName)
   metricPoints.modify
     (·.push { phase := "validation", step := startStep, loss := initialValidation })
   IO.println s!"step={startStep} validation_loss={initialValidation}"
@@ -1267,15 +1286,12 @@ def optimizeObjective
     let state := optimizer.setLr learningRate state
     let startedAt ← IO.monoMsNow
     let (inputs, dataInputs) := trainSample step
-    let (nextState, trainLossTensor) ← LeanProfiler.span "training.update"
-      (module.runtime.step optimizer state inputs dataInputs (loss := true))
-      (metadata :=
-        { phase := some "training"
-          activity := some "forward-backward-update"
-          stepIndex := some (step + 1)
-          backend := some (backendProfileName opts)
-          dtype := some "Float"
-          device := some opts.device.cliName })
+    let (nextState, trainLossTensor) ← profileSpan "training.update"
+      (module.step optimizer state inputs dataInputs (loss := true))
+      (step := some (step + 1))
+      (backend? := some (backendProfileName opts))
+      (dtype? := some "Float")
+      (device? := some opts.device.cliName)
     let finishedAt ← IO.monoMsNow
     let durationMs := finishedAt - startedAt
     let tokensPerSecond :=
@@ -1295,13 +1311,10 @@ def optimizeObjective
     let completed := step + 1
     if runCfg.evalEvery != 0 &&
         (completed % runCfg.evalEvery == 0 || completed == runCfg.steps) then
-      let validationLoss ← LeanProfiler.span "evaluation.validation"
+      let validationLoss ← profileSpan "evaluation.validation"
         (evaluate completed)
-        (metadata :=
-          { phase := some "evaluation"
-            activity := some "validation"
-            stepIndex := some completed
-            device := some opts.device.cliName })
+        (step := some completed)
+        (device? := some opts.device.cliName)
       metricPoints.modify
         (·.push { phase := "validation", step := completed, loss := validationLoss })
       IO.println <|
@@ -1317,13 +1330,10 @@ def optimizeObjective
         if runCfg.checkpointEvery != 0 &&
             (completed % runCfg.checkpointEvery == 0 || completed == runCfg.steps) then
           let points ← metricPoints.get
-          let checkpoint ← LeanProfiler.span "checkpoint.save-resumable"
+          let checkpoint ← profileSpan "checkpoint.save-resumable"
             (saveTrainingCheckpoint runCfg opts module data root completed points)
-            (metadata :=
-              { phase := some "checkpoint"
-                activity := some "save-resumable"
-                stepIndex := some completed
-                device := some opts.device.cliName })
+            (step := some completed)
+            (device? := some opts.device.cliName)
           IO.println s!"wrote resumable checkpoint: {checkpoint}"
     | none => pure ()
 
@@ -1339,9 +1349,8 @@ def optimizeObjective
   | none => pure ()
   | some checkpoint =>
       ensureParent checkpoint
-      LeanProfiler.span "checkpoint.save"
+      profileSpan "checkpoint.save"
         (saveModelParams module checkpoint)
-        (metadata := { phase := some "checkpoint", activity := some "save" })
       IO.println s!"wrote checkpoint: {checkpoint}"
 
   let points ← metricPoints.get
@@ -1354,12 +1363,10 @@ def optimizeObjective
 /-- One training run: load and check the data, train, and print an optional completion. -/
 def train (opts : Session.Config) (args : List String) : IO Unit := do
   let runCfg ← RunConfig.parse opts.seed args
-  let trainTokens ← LeanProfiler.span "dataset.train.read"
+  let trainTokens ← profileSpan "dataset.train.read"
     (readTokenShard runCfg.trainBin runCfg.model.vocab)
-    (metadata := { phase := some "data", activity := some "read-train" })
-  let valTokens ← LeanProfiler.span "dataset.validation.read"
+  let valTokens ← profileSpan "dataset.validation.read"
     (readTokenShard runCfg.valBin runCfg.model.vocab)
-    (metadata := { phase := some "data", activity := some "read-validation" })
   if trainTokens.size <= runCfg.model.context then
     throw <| IO.userError
       s!"{exeName}: training shard needs more than {runCfg.model.context} tokens"
@@ -1369,16 +1376,14 @@ def train (opts : Session.Config) (args : List String) : IO Unit := do
   let trainMask? ← match runCfg.trainMask? with
     | none => pure none
     | some path => do
-        let mask ← LeanProfiler.span "dataset.train-mask.read"
+        let mask ← profileSpan "dataset.train-mask.read"
           (readTargetMask path)
-          (metadata := { phase := some "data", activity := some "read-train-mask" })
         pure (some mask)
   let valMask? ← match runCfg.valMask? with
     | none => pure none
     | some path => do
-        let mask ← LeanProfiler.span "dataset.validation-mask.read"
+        let mask ← profileSpan "dataset.validation-mask.read"
           (readTargetMask path)
-          (metadata := { phase := some "data", activity := some "read-validation-mask" })
         pure (some mask)
   match trainMask? with
   | some mask =>
@@ -1396,9 +1401,8 @@ def train (opts : Session.Config) (args : List String) : IO Unit := do
   let trainRecords? ← match runCfg.trainRecords? with
     | none => pure none
     | some path => do
-        let records ← LeanProfiler.span "dataset.train-records.read"
+        let records ← profileSpan "dataset.train-records.read"
           (readDialogueRecords path trainTokens.size runCfg.model.context)
-          (metadata := { phase := some "data", activity := some "read-train-records" })
         match trainMask? with
         | some mask => validateDialogueRecordTargets path records mask
         | none => throw <| IO.userError s!"{exeName}: training records require a target mask"
@@ -1406,9 +1410,8 @@ def train (opts : Session.Config) (args : List String) : IO Unit := do
   let valRecords? ← match runCfg.valRecords? with
     | none => pure none
     | some path => do
-        let records ← LeanProfiler.span "dataset.validation-records.read"
+        let records ← profileSpan "dataset.validation-records.read"
           (readDialogueRecords path valTokens.size runCfg.model.context)
-          (metadata := { phase := some "data", activity := some "read-validation-records" })
         match valMask? with
         | some mask => validateDialogueRecordTargets path records mask
         | none => throw <| IO.userError s!"{exeName}: validation records require a target mask"
@@ -1456,9 +1459,9 @@ def train (opts : Session.Config) (args : List String) : IO Unit := do
 
           let trainedParams ← match trainMask?, valMask?, trainRecords?, valRecords? with
             | none, none, none, none =>
-                let trainDef := nn.CausalTransformer.objective cfg model
+                let trainDef := nextTokenObjective cfg model
                 let evalDef :=
-                  nn.CausalTransformer.objective cfg model (mode := .eval)
+                  nextTokenObjective cfg model (mode := .eval)
                 let trainSample (step : Nat) :=
                   let (tokens, targets) := causalLmTokenBatchFromShard
                     cfg.vocabularySize runCfg.batch cfg.sequenceLength trainTokens runCfg.seed step (padId := 0)
@@ -1494,10 +1497,9 @@ def train (opts : Session.Config) (args : List String) : IO Unit := do
                 throw <| IO.userError
                   s!"{exeName}: training masks and dialogue records must be supplied as paired sets"
 
-          let forwardProgram : TorchLean.Program.Data
-              Float (Fin cfg.vocabularySize)
-              (model.stateShapes ++ [])
-              [cfg.tokenShape [runCfg.batch]] (cfg.vocabularyShape [runCfg.batch]) := by
+          let forwardProgram : TorchLean.Program
+              Float (model.stateShapes ++ []) (cfg.vocabularyShape [runCfg.batch])
+              [cfg.tokenShape [runCfg.batch]] (Fin cfg.vocabularySize) := by
             exact fun {m} _ _ =>
               by
                 simpa using
@@ -1530,12 +1532,15 @@ def runFloatCommand
     (CLI.takeSeed (CLI.dropDashDash args) (default := defaultSeed)).mapError
       (fun message => s!"{commandName}: {message}")
   let (selection, args) ← IO.ofExcept <|
-    (Module.RuntimeFlags.parse args).mapError (fun message => s!"{commandName}: {message}")
+    (CLI.RuntimeFlags.parse args (defaultPrecision := .binary64)).mapError
+      (fun message => s!"{commandName}: {message}")
   if selection.arithmetic != .native then
     throw <| IO.userError s!"{commandName}: this program only supports `--arithmetic native`"
+  if selection.precision != .binary64 then
+    throw <| IO.userError s!"{commandName}: this program only supports `--precision binary64`"
   IO.println "[TorchLean] arithmetic: Lean Float (IEEE-754 binary64)"
   IO.println s!"[TorchLean] device: {selection.device.cliName}"
-  let runtime := Module.RuntimeFlags.toConfig selection seed
+  let runtime := CLI.RuntimeFlags.toConfig selection seed
   runtime.validateForExecution
   Random.manualSeed seed
   IO.println banner
@@ -1545,10 +1550,10 @@ def runFloatCommand
 
 /-- Program entrypoint. -/
 def main (args : List String) : IO UInt32 := do
-  if CLI.hasHelp args then
+  if CLI.isHelpRequested args then
     IO.println usage
     return 0
-  LeanProfiler.profileFromEnvironment "torchlean-gpt.run" <|
+  withProfiler "torchlean-gpt.run" <|
     runFloatCommand exeName args "TorchLean GPT-style training" train
 
 end Run

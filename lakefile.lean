@@ -211,8 +211,5 @@ lean_exe benchmark_torchlean_gpt_cache where
 require TorchLean from git
   "https://github.com/lean-dojo/TorchLean.git" @ "main" with torchLeanOptions
 
-require LeanProfiler from git
-  "https://github.com/lean-dojo/LeanProfiler.git" @ "main"
-
 -- Share TorchLean's mathematical environment rather than resolving a separate Mathlib version.
 require mathlib from git "https://github.com/leanprover-community/mathlib4" @ "v4.36.0"

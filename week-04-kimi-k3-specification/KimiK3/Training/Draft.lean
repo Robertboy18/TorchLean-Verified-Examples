@@ -10,9 +10,9 @@ public import KimiK3.Model
 public import Mathlib.Data.Fin.VecNotation
 public import TorchLean.NN.Softmax
 public import TorchLean.Tensor.Algebra
-public import TorchLean.Tensor.LinearAlgebra.Real
+public import TorchLean.Tensor.LinearAlgebra.Matrix
 public import TorchLean.Tensor.Operations
-public import TorchLean.Tensor.Reduce.Real
+public import TorchLean.Tensor.Reduce.Sum
 public import Mathlib.Geometry.Convex.ConvexSpace.Defs
 public import Mathlib.Data.EReal.Basic
 import Mathlib.Algebra.Order.Group.MinMax
@@ -48,7 +48,7 @@ def ofBlockState {hiddenDim : Nat} (state : AttnRes.BlockState ℝ hiddenDim)
   let outputs := state.blockOutputs
   have hFourOutputs : 4 ≤ outputs.length := by simpa [outputs] using hFour
   have hNonempty : outputs ≠ [] := List.ne_nil_of_length_pos (by omega)
-  Tensor.dim ![outputs.get ⟨0, by omega⟩,
+  Tensor.stackLeading ![outputs.get ⟨0, by omega⟩,
     outputs.get ⟨3, by omega⟩, outputs.getLast hNonempty]
 
 end Features
@@ -74,35 +74,37 @@ variable {hiddenDim : Nat}
 /-- Multiplying a real vector by an all-zero square matrix gives the zero vector. -/
 @[simp]
 private theorem vecMatMul_fill_zero (values : Tensor ℝ [hiddenDim]) :
-    Tensor.vecmat values (Tensor.zeros [hiddenDim, hiddenDim]) =
+    Tensor.matmul values (Tensor.zeros [hiddenDim, hiddenDim]) =
       Tensor.zeros [hiddenDim] := by
   apply Tensor.ext_vector
   intro column
-  simp [Tensor.vecmat, Tensor.getScalar_contract_vecMat_eq_sum, Tensor.get2]
+  simp [Tensor.matmul_vectorMatrix_eq_contract, Tensor.getScalar_contract_vecmat_eq_sum,
+    Tensor.get2]
 
 /-- Multiplying a real row vector by the identity matrix returns that vector. -/
 @[simp]
 private theorem vecMatMul_identity (values : Tensor ℝ [hiddenDim]) :
-    Tensor.vecmat values (Tensor.identity hiddenDim) = values := by
+    Tensor.matmul values (Tensor.eye hiddenDim) = values := by
   apply Tensor.ext_vector
   intro column
-  simp [Tensor.vecmat, Tensor.getScalar_contract_vecMat_eq_sum, Tensor.get2_identity]
+  simp [Tensor.matmul_vectorMatrix_eq_contract, Tensor.getScalar_contract_vecmat_eq_sum,
+    Tensor.get2_eye]
 
 variable {α : Type} [Storage α] [Context α]
 
 /-- Concatenate-and-project written as a sum of three matrix products. -/
 def forward (fusion : Tensor α [3, hiddenDim, hiddenDim]) (features : Tensor α [3, hiddenDim]) :
     Tensor α [hiddenDim] :=
-  Tensor.vecmat (features.unstack 0) (fusion.unstack 0) +
-    Tensor.vecmat (features.unstack 1) (fusion.unstack 1) +
-    Tensor.vecmat (features.unstack 2) (fusion.unstack 2)
+  Tensor.matmul (features.unstack 0) (fusion.unstack 0) +
+    Tensor.matmul (features.unstack 1) (fusion.unstack 1) +
+    Tensor.matmul (features.unstack 2) (fusion.unstack 2)
 
 /-- With the report's `[0 0 I]` initialization, fusion returns the high-level feature. -/
 theorem initial_fusion_eq_high (features : Tensor ℝ [3, hiddenDim])
     (fusion : Tensor ℝ [3, hiddenDim, hiddenDim])
     (hLow : (Tensor.unstack fusion 0) = Tensor.zeros [hiddenDim, hiddenDim])
     (hMiddle : (Tensor.unstack fusion 1) = Tensor.zeros [hiddenDim, hiddenDim])
-    (hHigh : (Tensor.unstack fusion 2) = Tensor.identity hiddenDim) :
+    (hHigh : (Tensor.unstack fusion 2) = Tensor.eye hiddenDim) :
     FeatureFusion.forward fusion features = (Tensor.unstack features 2) := by
   rw [forward, hLow, hMiddle, hHigh]
   rw [vecMatMul_fill_zero, vecMatMul_fill_zero, vecMatMul_identity]
@@ -142,8 +144,8 @@ the target model's three-level fusion at the first training-time-test step and t
 hidden state at every later step. -/
 noncomputable def inputFromFeature (model : Model cfg decayRank) (token : Fin cfg.vocabSize)
     (feature : Tensor ℝ [cfg.hiddenDim]) : Tensor ℝ [cfg.hiddenDim] :=
-  Tensor.vecmat (Tensor.unstack model.tokenEmbedding token) model.tokenInputWeight +
-    Tensor.vecmat feature model.featureInputWeight
+  Tensor.matmul (Tensor.unstack model.tokenEmbedding token) model.tokenInputWeight +
+    Tensor.matmul feature model.featureInputWeight
 
 /-- Form the first draft input by fusing the low-, middle-, and high-level target features. -/
 noncomputable def input (model : Model cfg decayRank) (token : Fin cfg.vocabSize)
@@ -185,7 +187,7 @@ noncomputable def stepLogits (model : Model cfg decayRank) (state : model.Causal
     (token : Fin cfg.vocabSize) (features : Tensor ℝ [3, cfg.hiddenDim]) :
     model.CausalState × Tensor ℝ [cfg.vocabSize] :=
   let result := model.stepHidden state token features
-  (result.1, Tensor.vecmat result.2 model.vocabularyHead)
+  (result.1, Tensor.matmul result.2 model.vocabularyHead)
 
 /-- Advance one continuation position using the preceding draft hidden state as the feature
 input. -/
@@ -194,7 +196,7 @@ noncomputable def stepLogitsFromFeature (model : Model cfg decayRank) (state : m
     model.CausalState ×
       (Tensor ℝ [cfg.hiddenDim] × Tensor ℝ [cfg.vocabSize]) :=
   let result := model.stepHiddenFromFeature state token feature
-  (result.1, result.2, Tensor.vecmat result.2 model.vocabularyHead)
+  (result.1, result.2, Tensor.matmul result.2 model.vocabularyHead)
 
 /-- Draft next-token logits. -/
 noncomputable def logits (model : Model cfg decayRank)
@@ -211,10 +213,10 @@ theorem input_at_eagle_initialization (model : Model cfg decayRank)
       Tensor.zeros [cfg.hiddenDim, cfg.hiddenDim])
     (hMiddle : (Tensor.unstack model.featureFusion 1) =
       Tensor.zeros [cfg.hiddenDim, cfg.hiddenDim])
-    (hHigh : (Tensor.unstack model.featureFusion 2) = Tensor.identity cfg.hiddenDim) :
+    (hHigh : (Tensor.unstack model.featureFusion 2) = Tensor.eye cfg.hiddenDim) :
     model.input token features =
-      Tensor.vecmat (Tensor.unstack model.tokenEmbedding token) model.tokenInputWeight +
-        Tensor.vecmat (Tensor.unstack features 2) model.featureInputWeight := by
+      Tensor.matmul (Tensor.unstack model.tokenEmbedding token) model.tokenInputWeight +
+        Tensor.matmul (Tensor.unstack features 2) model.featureInputWeight := by
   rw [input, inputFromFeature,
     FeatureFusion.initial_fusion_eq_high features model.featureFusion hLow hMiddle hHigh]
 

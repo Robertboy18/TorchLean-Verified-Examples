@@ -62,13 +62,9 @@ def answer
     (deviceName : String)
     (promptIds : List Nat) : IO Answer := do
   let stopToken ← CLI.orThrow exeName <| Chat.endOfTextToken tokenizer
-  let result ← LeanProfiler.span "chat.generate.cached"
+  let result ← Run.profileSpan "chat.generate.cached"
     (CachedDecode.Generation.generateIds config decoder promptIds stopToken)
-    (metadata :=
-        { phase := some "generation"
-          activity := some "kv-cache"
-          stepIndex := config.generate?
-          device := some deviceName })
+    (device? := some deviceName)
   let decoded ← CLI.orThrow exeName <| Text.GPT2BPE.decode tokenizer result.tokenIds.toArray
   pure { text := Chat.trimGeneratedTurn decoded, generation := result }
 
@@ -111,7 +107,7 @@ partial def loop
 def run (opts : Session.Config) (args : List String) : IO Unit := do
   let config ← Chat.Config.parse exeName opts.seed args
   let cfg := config.model.toTorchLean
-  if !opts.usesCUDA then
+  if !opts.isCUDA then
     throw <| IO.userError s!"{exeName}: the incremental cache currently requires --device cuda"
   else if cfg.sequenceLength = 0 then
     throw <| IO.userError s!"{exeName}: impossible zero context after validation"
@@ -127,29 +123,21 @@ def run (opts : Session.Config) (args : List String) : IO Unit := do
       let actualParameterCount :=
         (model.stateShapes).foldl
           (fun total shape => total + Shape.size shape) 0
-      let tokenizer ← LeanProfiler.span "tokenizer.load"
+      let tokenizer ← Run.profileSpan "tokenizer.load"
         (Text.GPT2BPE.load config.tokenizerVocab config.tokenizerMerges
           (progress := true) (label := exeName))
-        (metadata := { phase := some "data", activity := some "tokenizer" })
-      let evalDef := nn.CausalTransformer.objective cfg model (mode := .eval)
-      let runtimeModule ← LeanProfiler.span "model.initialize"
-        (Module.instantiate evalDef opts (α := Float))
-        (metadata :=
-          { phase := some "initialization"
-            activity := some "parameters"
-            backend := some (Run.backendProfileName opts)
-            dtype := some "Float"
-            device := some opts.device.cliName })
-      LeanProfiler.span "checkpoint.load"
+      let evalDef := nextTokenObjective cfg model (mode := .eval)
+      let runtimeModule ← Run.profileSpan "model.initialize"
+        (nn.ObjectiveModule.instantiate evalDef opts (α := Float))
+        (backend? := some (Run.backendProfileName opts))
+        (dtype? := some "Float")
+        (device? := some opts.device.cliName)
+      Run.profileSpan "checkpoint.load"
         (Run.loadModelParams runtimeModule config.checkpoint)
-        (metadata := { phase := some "checkpoint", activity := some "load" })
-      let decoder ← LeanProfiler.span "decoder.initialize"
+      let decoder ← Run.profileSpan "decoder.initialize"
         (CachedDecode.Runtime.Decoder.initialize cfg
-          (Module.Objective.runtime runtimeModule).trainer.state)
-        (metadata :=
-          { phase := some "initialization"
-            activity := some "kv-cache"
-            device := some opts.device.cliName })
+          (ScalarTrainer.state runtimeModule))
+        (device? := some opts.device.cliName)
       IO.println s!"loaded {actualParameterCount} parameters on {opts.device.cliName}"
       IO.println s!"cache capacity={cfg.sequenceLength}, layers={cfg.layerCount}, heads={cfg.headCount}"
       try
@@ -167,10 +155,10 @@ def run (opts : Session.Config) (args : List String) : IO Unit := do
 
 /-- Program entrypoint. -/
 def main (args : List String) : IO UInt32 := do
-  if CLI.hasHelp args then
+  if CLI.isHelpRequested args then
     IO.println usage
     return 0
-  LeanProfiler.profileFromEnvironment "torchlean-gpt.cached-generate" <|
+  Run.withProfiler "torchlean-gpt.cached-generate" <|
     Run.runFloatCommand exeName args "TorchLean GPT cached text generation" run (defaultSeed := 1337)
 
 end CachedGenerate

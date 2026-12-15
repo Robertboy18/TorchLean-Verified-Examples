@@ -8,7 +8,7 @@ module
 
 public import KimiK3.GraphSpec.Primitives
 public import KimiK3.Sequence.KDA
-public import TorchLean.Tensor.Reduce.Real
+public import TorchLean.Tensor.Reduce.Sum
 
 /-!
 # Kimi Delta Attention graphs
@@ -33,23 +33,23 @@ open TorchLean
 open FloatLib.Numerics (MathFunctions)
 open TorchLean.Tensor
 
-attribute [local simp] TorchLean.Tensor.map_dim
+attribute [local simp] TorchLean.Tensor.map_stackLeading
 
 private theorem scale_rows {α : Type} [Storage α] [Mul α] {rows columns : Nat}
     (weights : Tensor α [rows]) (matrix : Tensor α [rows, columns]) :
     Tensor.zipWith (s := [rows, columns]) (· * ·)
       (Tensor.mapLeading [rows] (fun x => Tensor.full [columns] x.item) weights) matrix =
-      Tensor.dim (fun i => Tensor.dim (fun j =>
+      Tensor.stackLeading (fun i => Tensor.stackLeading (fun j =>
         Tensor.scalar (weights.getScalar i * Tensor.get2 matrix i j))) := by
-  apply TorchLean.Tensor.Rep.ext
+  apply TorchLean.Tensor.ext
   rintro ⟨i, j, ⟨⟩⟩
-  simp [Tensor.mapLeading, Tensor.dim_apply, Tensor.unstack_apply, Tensor.getScalar_eq_apply,
-    Tensor.get2_eq_apply, Tensor.item]
+  simp [Tensor.mapLeading, Tensor.mapEach, Tensor.stackLeading_apply, Tensor.unstack_apply,
+    Tensor.getScalar_eq_apply, Tensor.get2_eq_apply, Tensor.item]
 
 private theorem map_mul_left {α : Type} [Storage α] [Mul α] {s : Shape}
     (c : α) (x : Tensor α s) :
     Tensor.map (c * ·) x = Tensor.zipWith (· * ·) (Tensor.full s c) x := by
-  apply Tensor.Rep.ext
+  apply Tensor.ext
   intro i
   simp
 
@@ -124,7 +124,7 @@ theorem specFwd_eq_step {keyDim valueDim : Nat}
   change Block.eval (inputs state input) (model keyDim valueDim).body = _
   simp [model, inputs, Inputs, Args.vars, Args.weakenLeft, Args.rename,
     Term.evalArgs, Env.tget, KimiK3.KDA.step, KimiK3.KDA.update, KimiK3.KDA.read,
-    Tensor.zipEach, PrimOp.Internal.vecMatCommonBatchSpec, Tensor.add_def,
+    Tensor.zipEach, Tensor.mapEach, PrimOp.Internal.vecMatCommonBatchSpec, Tensor.add_def,
     Tensor.sub_def, Tensor.mul_def, scale_rows, map_mul_left]
 
 /-! ## Complete multi-head layer -/
@@ -180,27 +180,27 @@ arbitrary `KDA.Layer`.
 -/
 def initialLayerParams (modelDim heads keyDim valueDim convWidth decayRank : Nat) :
     TorchLean.TensorPack Float (LayerParams modelDim heads keyDim valueDim convWidth decayRank) :=
-  TorchLean.TensorPack.zero
+  TorchLean.TensorPack.fill 0
 
 /-- Pack the existing head-indexed KDA records into GraphSpec's parameter ABI. -/
 def layerParameters {α : Type} [Storage α]
     {modelDim heads keyDim valueDim convWidth decayRank : Nat}
     (layer : KDA.Layer α modelDim heads keyDim valueDim convWidth decayRank) :
     TorchLean.TensorPack α (LayerParams modelDim heads keyDim valueDim convWidth decayRank) :=
-  .cons (Tensor.dim fun head => (layer.head head).queryWeight) <|
-  .cons (Tensor.dim fun head => (layer.head head).keyWeight) <|
-  .cons (Tensor.dim fun head => (layer.head head).valueWeight) <|
-  .cons (Tensor.dim fun head => (layer.head head).queryConv.weight) <|
-  .cons (Tensor.dim fun head => (layer.head head).queryConv.bias) <|
-  .cons (Tensor.dim fun head => (layer.head head).keyConv.weight) <|
-  .cons (Tensor.dim fun head => (layer.head head).keyConv.bias) <|
-  .cons (Tensor.dim fun head => (layer.head head).valueConv.weight) <|
-  .cons (Tensor.dim fun head => (layer.head head).valueConv.bias) <|
-  .cons (Tensor.dim fun head => (layer.head head).betaWeight) <|
-  .cons (Tensor.dim fun head => (layer.head head).decayDown) <|
-  .cons (Tensor.dim fun head => (layer.head head).decayUp) <|
-  .cons (Tensor.dim fun head => (layer.head head).decayBias) <|
-  .cons (Tensor.dim fun head => Tensor.scalar (layer.head head).decayLogScale) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).queryWeight) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).keyWeight) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).valueWeight) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).queryConv.weight) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).queryConv.bias) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).keyConv.weight) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).keyConv.bias) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).valueConv.weight) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).valueConv.bias) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).betaWeight) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).decayDown) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).decayUp) <|
+  .cons (Tensor.stackLeading fun head => (layer.head head).decayBias) <|
+  .cons (Tensor.stackLeading fun head => Tensor.scalar (layer.head head).decayLogScale) <|
   .cons layer.gateWeight <| .cons layer.outputWeight <| .cons layer.outputNormScale .nil
 
 /-- Package a fixed causal window and recurrent state for the complete KDA graph. -/
@@ -219,8 +219,8 @@ def rollWindowRawTerm {Γ : List Shape} (modelDim convWidth : Nat)
   let currentRow : Term Γ [1, modelDim] :=
     Term.op (PrimOp.reshape _ _ (by simp [Shape.size])) (.cons current .nil)
   let retained : Term Γ [convWidth - 1, modelDim] :=
-    Term.op (PrimOp.unary fun x => Tensor.take x 0 (convWidth - 1)
-      (by simp [Shape.axisSize])) (.cons previous .nil)
+    Term.op (PrimOp.unary fun x => Tensor.narrow x ⟨0, by simp⟩ 0 (convWidth - 1)
+      (by simp [Shape.extent])) (.cons previous .nil)
   concatLeadingTerm 1 (convWidth - 1) [modelDim] currentRow retained
 
 /-- Graph term for the fixed KDA history update.
@@ -275,18 +275,18 @@ def shortConvTerm {Γ : List Shape} (heads convWidth modelDim channels : Nat)
     (bias : Term Γ [heads, channels]) :
     Term.eval env (shortConvTerm heads convWidth modelDim channels hHeads hWidth hChannels
       window projection kernel bias) =
-      Tensor.zipWith (· + ·) (Tensor.dim fun head =>
+      Tensor.zipWith (· + ·) (Tensor.stackLeading fun head =>
         Tensor.reduce .sum
           (Tensor.matmul (Term.eval env window) ((Term.eval env projection).unstack head) *
             (Term.eval env kernel).unstack head)
           [⟨0, Nat.zero_lt_succ 1⟩] false) (Term.eval env bias) := by
   change Tensor.zipWith (· + ·)
-    (Tensor.dim fun head => Tensor.reduce .sum
+    (Tensor.stackLeading fun head => Tensor.reduce .sum
       (Tensor.unstack (Tensor.zipWith (· * ·)
-        (Tensor.dim fun i => Tensor.matmul (Term.eval env window)
+        (Tensor.stackLeading fun i => Tensor.matmul (Term.eval env window)
           ((Term.eval env projection).unstack i)) (Term.eval env kernel)) head)
       [⟨0, Nat.zero_lt_succ 1⟩] false) (Term.eval env bias) = _
-  simp only [Tensor.unstack_zipWith, Tensor.unstack_dim, Tensor.mul_def]
+  simp only [Tensor.unstack_zipWith, Tensor.unstack_stackLeading, Tensor.mul_def]
 
 /-- Short-convolution projection followed by SiLU, the whole value preparation path. -/
 def activatedProjectionTerm {Γ : List Shape}
@@ -342,7 +342,7 @@ def normalizedProjectionTerm {Γ : List Shape}
     (bias : Term Γ [heads, channels]) (epsilon : Term Γ []) :
     Term.eval env (normalizedProjectionTerm heads convWidth modelDim channels
       hHeads hWidth hChannels window projection kernel bias epsilon) =
-      Tensor.dim fun head => Tensor.normalizeL2
+      Tensor.stackLeading fun head => Tensor.normalizeL2
         (Tensor.unstack
           (Term.eval env (activatedProjectionTerm heads convWidth modelDim channels
             hHeads hWidth hChannels window projection kernel bias)) head)
@@ -354,7 +354,8 @@ def batchedSharedVecMatTerm {Γ : List Shape} (heads inputDim outputDim : Nat)
     (vector : Term Γ [inputDim])
     (matrices : Term Γ [heads, inputDim, outputDim]) :
     Term Γ [heads, outputDim] :=
-  Term.op (PrimOp.binary fun x w => Tensor.mapLeading [heads] (Tensor.vecmat x) w)
+  Term.op
+    (PrimOp.binary fun x w => Tensor.mapLeading [heads] (fun matrix => Tensor.matmul x matrix) w)
     (.cons vector (.cons matrices .nil))
 
 /-- Multiply one vector by one matrix for each head. -/
@@ -362,7 +363,8 @@ def batchedVecMatTerm {Γ : List Shape} (heads inputDim outputDim : Nat)
     (vectors : Term Γ [heads, inputDim])
     (matrices : Term Γ [heads, inputDim, outputDim]) :
     Term Γ [heads, outputDim] :=
-  Term.op (PrimOp.binary fun x w => Tensor.zipEach [heads] [outputDim] Tensor.vecmat x w)
+  Term.op (PrimOp.binary fun x w =>
+      Tensor.zipEach [heads] [outputDim] (fun vector matrix => Tensor.matmul vector matrix) x w)
     (.cons vectors (.cons matrices .nil))
 
 /-- Pure semantics of a shared vector multiplied by one matrix per head. -/
@@ -371,7 +373,7 @@ def batchedVecMatTerm {Γ : List Shape} (heads inputDim outputDim : Nat)
     (vector : Term Γ [inputDim])
     (matrices : Term Γ [heads, inputDim, outputDim]) :
     Term.eval env (batchedSharedVecMatTerm heads inputDim outputDim vector matrices) =
-      .dim (fun head => Tensor.vecmat (Term.eval env vector)
+      .stackLeading (fun head => Tensor.matmul (Term.eval env vector)
         (Tensor.unstack (Term.eval env matrices) head)) := by
   rfl
 
@@ -381,7 +383,7 @@ def batchedVecMatTerm {Γ : List Shape} (heads inputDim outputDim : Nat)
     (vectors : Term Γ [heads, inputDim])
     (matrices : Term Γ [heads, inputDim, outputDim]) :
     Term.eval env (batchedVecMatTerm heads inputDim outputDim vectors matrices) =
-      .dim (fun head => Tensor.vecmat
+      .stackLeading (fun head => Tensor.matmul
         (Tensor.unstack (Term.eval env vectors) head)
         (Tensor.unstack (Term.eval env matrices) head)) := by
   rfl
@@ -484,12 +486,12 @@ def normalizedHeadReadTerm {Γ : List Shape} (heads keyDim valueDim : Nat)
     (outputNormScale : Term Γ [heads, valueDim]) :
     Term.eval env (normalizedHeadReadTerm heads keyDim valueDim hHeads hValue
       query state outputNormScale) =
-      .dim (fun head => RMSNorm.scale
+      .stackLeading (fun head => RMSNorm.scale
         (KDA.read (Tensor.unstack (Term.eval env state) head)
           (Tensor.unstack (Term.eval env query) head))
         (Tensor.unstack (Term.eval env outputNormScale) head)) := by
   simp [normalizedHeadReadTerm, Term.evalArgs, PrimOp.binary, KDA.read, Tensor.zipEach,
-    RMSNorm.scale_eq_scalePositive hValue, Pack.head, Pack.tail]
+    Tensor.mapEach, RMSNorm.scale_eq_scalePositive hValue, Pack.head, Pack.tail]
 
 /-- Compute the full-rank output gate for every KDA head. -/
 def outputGateTerm {Γ : List Shape} (modelDim heads valueDim : Nat)
@@ -511,19 +513,20 @@ def outputGateTerm {Γ : List Shape} (modelDim heads valueDim : Nat)
     (current : Term Γ [modelDim])
     (gateWeight : Term Γ [modelDim, heads, valueDim]) :
     Term.eval env (outputGateTerm modelDim heads valueDim current gateWeight) =
-      .dim (fun head => Tensor.map Context.sigmoid <|
-        Tensor.vecmat (Term.eval env current) <|
-          .dim (fun input => Tensor.unstack (Tensor.unstack (Term.eval env gateWeight) input) head)) := by
+      .stackLeading (fun head => Tensor.map Context.sigmoid <|
+        Tensor.matmul (Term.eval env current) <|
+          .stackLeading (fun input =>
+            Tensor.unstack (Tensor.unstack (Term.eval env gateWeight) input) head)) := by
   simp only [outputGateTerm, Term.eval_op, Term.evalArgs,
     eval_batchedSharedVecMatTerm, PrimOp.swapAdjacentAtDepth_specFwd,
-    PrimOp.sigmoid_specFwd, Tensor.sigmoid, Tensor.map_dim]
-  congr 1
-  funext head
-  congr 2
-  apply Tensor.Rep.ext
+    PrimOp.sigmoid_specFwd, Tensor.sigmoid, Tensor.map_stackLeading]
+  refine congrArg Tensor.stackLeading (funext fun head => ?_)
+  refine congrArg
+    (fun matrix => Tensor.map Context.sigmoid (Tensor.matmul (Term.eval env current) matrix)) ?_
+  apply Tensor.ext
   rintro ⟨input, column⟩
   rw [Tensor.unstack_apply, Tensor.permute_adjacentSwap_zero_apply,
-    Tensor.dim_apply, Tensor.unstack_apply, Tensor.unstack_apply]
+    Tensor.stackLeading_apply, Tensor.unstack_apply, Tensor.unstack_apply]
 
 /-- Gate, project, and sum the packed KDA head outputs. -/
 def projectHeadReadoutTerm {Γ : List Shape} (modelDim heads valueDim : Nat)
@@ -545,8 +548,8 @@ def projectHeadReadoutTerm {Γ : List Shape} (modelDim heads valueDim : Nat)
     (outputWeight : Term Γ [heads, valueDim, modelDim]) :
     Term.eval env (projectHeadReadoutTerm modelDim heads valueDim hModel hHeads
       gate normalizedHeadOutput outputWeight) =
-      Tensor.reduceDimWith Tensor.sum [heads, modelDim] 0
-        (.dim (fun head => Tensor.vecmat
+      Tensor.reduceAxisWith Tensor.sum [heads, modelDim] 0
+        (.stackLeading (fun head => Tensor.matmul
           (Tensor.unstack (Term.eval env gate * Term.eval env normalizedHeadOutput) head)
           (Tensor.unstack (Term.eval env outputWeight) head))) := by
   rfl
@@ -572,8 +575,8 @@ def readoutTerm {Γ : List Shape} (modelDim heads keyDim valueDim : Nat)
 
 private theorem reduceSum_outer_matrix_eq_foldl {rows columns : Nat}
     (tensor : Tensor ℝ [rows, columns]) :
-    Tensor.reduceDimWith Tensor.sum [rows, columns] 0 tensor =
-      Tensor.dim fun column => Tensor.scalar <|
+    Tensor.reduceAxisWith Tensor.sum [rows, columns] 0 tensor =
+      Tensor.stackLeading fun column => Tensor.scalar <|
         (List.finRange rows).foldl
           (fun total row => total + Tensor.getScalar (Tensor.unstack tensor row) column) 0 := by
   have vectorSum (values : Tensor ℝ [rows]) :
@@ -584,7 +587,7 @@ private theorem reduceSum_outer_matrix_eq_foldl {rows columns : Nat}
   change Tensor.reduceOuterAxis Tensor.sum tensor = _
   apply Tensor.ext_vector
   intro column
-  simp only [Tensor.getScalar_eq_apply, Tensor.reduceOuterAxis_apply, Tensor.dim_apply,
+  simp only [Tensor.getScalar_eq_apply, Tensor.reduceOuterAxis_apply, Tensor.stackLeading_apply,
     Tensor.scalar_apply]
   rw [vectorSum, Fin.sum_univ_def, List.sum_eq_foldl, List.foldl_map]
   simp only [Tensor.getScalar_ofFn, Tensor.unstack_apply]
@@ -602,9 +605,9 @@ theorem eval_readoutTerm {Γ : List Shape}
     Term.eval env (readoutTerm modelDim heads keyDim valueDim hModel hHeads hValue
       current query state gateWeight outputWeight outputNormScale) =
       KDA.Layer.readout (Term.eval env state) (Term.eval env query)
-        (Tensor.dim fun head =>
+        (Tensor.stackLeading fun head =>
           Tensor.map Context.sigmoid <|
-            Tensor.vecmat (Term.eval env current) <| Tensor.dim fun input =>
+            Tensor.matmul (Term.eval env current) <| Tensor.stackLeading fun input =>
               Tensor.unstack (Tensor.unstack (Term.eval env gateWeight) input) head)
         (Term.eval env outputWeight) (Term.eval env outputNormScale) := by
   simp only [readoutTerm, eval_projectHeadReadoutTerm, eval_outputGateTerm,
@@ -627,9 +630,9 @@ theorem eval_readoutTerm {Γ : List Shape}
           (Term.weakenRight gateWeight) (Term.weakenRight outputWeight)
           (Term.weakenRight outputNormScale)) =
       KDA.Layer.readout nextState (Term.eval env query)
-        (Tensor.dim fun head =>
+        (Tensor.stackLeading fun head =>
           Tensor.map Context.sigmoid <|
-            Tensor.vecmat (Term.eval env current) <| Tensor.dim fun input =>
+            Tensor.matmul (Term.eval env current) <| Tensor.stackLeading fun input =>
               Tensor.unstack (Tensor.unstack (Term.eval env gateWeight) input) head)
         (Term.eval env outputWeight) (Term.eval env outputNormScale) := by
   rw [eval_readoutTerm]
@@ -697,11 +700,11 @@ def preparedTensors {α : Type} [Storage α] [Context α]
   let current := Tensor.unstack window ⟨0, hWidth⟩
   let prepared := fun head => (layer.head head).prepareWindow hWidth logFloor window
   .cons current <|
-    .cons (Tensor.dim fun head => (prepared head).query) <|
-    .cons (Tensor.dim fun head => (prepared head).key) <|
-    .cons (Tensor.dim fun head => (prepared head).value) <|
-    .cons (Tensor.dim fun head => (prepared head).retention) <|
-    .cons (Tensor.dim fun head => Tensor.scalar (prepared head).writeStrength) .nil
+    .cons (Tensor.stackLeading fun head => (prepared head).query) <|
+    .cons (Tensor.stackLeading fun head => (prepared head).key) <|
+    .cons (Tensor.stackLeading fun head => (prepared head).value) <|
+    .cons (Tensor.stackLeading fun head => (prepared head).retention) <|
+    .cons (Tensor.stackLeading fun head => Tensor.scalar (prepared head).writeStrength) .nil
 
 set_option backward.isDefEq.respectTransparency false in
 /-- With epsilon `Normalize.l2Epsilon`, the first graph block computes `preparedTensors`. -/
@@ -722,11 +725,11 @@ theorem eval_prepareBlock_eq_preparedTensors
     TorchLean.Pack.append, Args.vars, Args.weakenLeft, Args.rename, Term.evalArgs, Env.tget,
     PrimOp.unary, PrimOp.binary, PrimOp.exp, Pack.head, Pack.tail,
     KDA.Head.prepareWindow, KDA.Head.activate, ShortConv.forwardWindow,
-    Tensor.add_def, Tensor.mul_def, Tensor.mapLeading, Tensor.map_dim, Tensor.sigmoid,
-    Tensor.exp, Tensor.zipWith_dim]
-  apply Tensor.Rep.ext
+    Tensor.add_def, Tensor.mul_def, Tensor.mapLeading, Tensor.mapEach, Tensor.map_stackLeading,
+    Tensor.sigmoid, Tensor.exp, Tensor.zipWith_stackLeading]
+  apply Tensor.ext
   rintro ⟨head, coordinate⟩
-  simp [Tensor.dim_apply]
+  simp [Tensor.stackLeading_apply]
 
 /-- Packed recurrent update used by the second half of a KDA layer.
 
@@ -765,7 +768,7 @@ theorem eval_updateTerm {Γ : List Shape} (env : TorchLean.TensorPack ℝ Γ)
     (retention : Term Γ [heads, keyDim])
     (beta : Term Γ [heads]) :
     Term.eval env (updateTerm heads keyDim valueDim state key value retention beta) =
-      Tensor.dim fun head =>
+      Tensor.stackLeading fun head =>
         KDA.update (Tensor.unstack (Term.eval env state) head)
           { query := Tensor.unstack (Term.eval env query) head
             key := Tensor.unstack (Term.eval env key) head
@@ -776,12 +779,13 @@ theorem eval_updateTerm {Γ : List Shape} (env : TorchLean.TensorPack ℝ Γ)
       Tensor.zipWith (s := [heads, keyDim, valueDim]) (· * ·)
         (Tensor.mapLeading [heads, keyDim] (fun x => Tensor.full [valueDim] x.item)
           (Term.eval env retention)) (Term.eval env state) =
-        Tensor.dim (fun head => Tensor.dim (fun row => Tensor.dim (fun column =>
-          Tensor.scalar (((Term.eval env retention).unstack head).getScalar row *
-            Tensor.get2 ((Term.eval env state).unstack head) row column)))) := by
-    apply TorchLean.Tensor.Rep.ext
+        Tensor.stackLeading (fun head => Tensor.stackLeading (fun row =>
+          Tensor.stackLeading (fun column =>
+            Tensor.scalar (((Term.eval env retention).unstack head).getScalar row *
+              Tensor.get2 ((Term.eval env state).unstack head) row column)))) := by
+    apply TorchLean.Tensor.ext
     rintro ⟨head, row, column, ⟨⟩⟩
-    simp [Tensor.mapLeading, Tensor.dim_apply, Tensor.unstack_apply,
+    simp [Tensor.mapLeading, Tensor.mapEach, Tensor.stackLeading_apply, Tensor.unstack_apply,
       Tensor.getScalar_eq_apply, Tensor.get2_eq_apply, Tensor.item]
   simp only [updateTerm, Term.eval_op, Term.evalArgs,
     eval_expandTerm, PrimOp.mul_specFwd,
@@ -790,10 +794,10 @@ theorem eval_updateTerm {Γ : List Shape} (env : TorchLean.TensorPack ℝ Γ)
     PrimOp.sub_specFwd, PrimOp.add_specFwd]
   simp only [Tensor.mul_def]
   rw [decayed]
-  apply Tensor.Rep.ext
+  apply Tensor.ext
   rintro ⟨head, row, column, ⟨⟩⟩
-  simp [KDA.update, Tensor.zipEach, Tensor.mapLeading,
-    Tensor.dim_apply, Tensor.unstack_apply, Tensor.getScalar_eq_apply,
+  simp [KDA.update, Tensor.zipEach, Tensor.mapLeading, Tensor.mapEach,
+    Tensor.stackLeading_apply, Tensor.unstack_apply, Tensor.getScalar_eq_apply,
     Tensor.item]
 
 /-- Assemble the recurrent update and readout from terms in an arbitrary graph environment. -/
@@ -843,13 +847,14 @@ theorem eval_updateReadoutTermsBlock {Γ : List Shape} (env : TorchLean.TensorPa
           value := Tensor.unstack (Term.eval env value) head
           retention := Tensor.unstack (Term.eval env retention) head
           writeStrength := (Tensor.unstack (Term.eval env beta) head).item }
-      let next := Tensor.dim fun head => KDA.update (Tensor.unstack (Term.eval env state) head)
+      let next := Tensor.stackLeading fun head =>
+        KDA.update (Tensor.unstack (Term.eval env state) head)
         (prepared head)
       .cons next <| .cons
         (KDA.Layer.readout next (Term.eval env query)
-          (Tensor.dim fun head =>
+          (Tensor.stackLeading fun head =>
             Tensor.map Context.sigmoid <|
-              Tensor.vecmat (Term.eval env current) <| Tensor.dim fun input =>
+              Tensor.matmul (Term.eval env current) <| Tensor.stackLeading fun input =>
                 Tensor.unstack (Tensor.unstack (Term.eval env gateWeight) input) head)
           (Term.eval env outputWeight) (Term.eval env outputNormScale)) .nil := by
   simp only [updateReadoutTermsBlock, Block.eval_let1, Block.eval_ret]

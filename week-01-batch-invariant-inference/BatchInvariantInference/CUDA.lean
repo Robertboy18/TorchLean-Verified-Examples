@@ -1020,7 +1020,8 @@ theorem CheckedNativeForwardCert.refines_scaledDotProduct
     (cert : CheckedNativeForwardCert expectedArch α
       (nQ := nQ) (nK := nK) (dModel := dModel)) :
     cert.nativeCert.runtimeOut =
-      Tensor.attention (batch := []) cert.nativeCert.query cert.nativeCert.key cert.nativeCert.value
+      Tensor.scaledDotProductAttention (batch := []) cert.nativeCert.query cert.nativeCert.key
+        cert.nativeCert.value
         (1 / if dModel = 0 then 1 else Context.sqrtNat dModel) cert.nativeCert.mask :=
   cert.nativeCert.refines_scaledDotProduct
 

@@ -77,9 +77,9 @@ private def attention {tokens width valueWidth : Nat}
     (query : Tensor Float [width]) (keys : Tensor Float [tokens, width])
     (values : Tensor Float [tokens, valueWidth]) (scale : Float) :
     Tensor Float [tokens] × Tensor Float [tokens] × Tensor Float [valueWidth] :=
-  let logits := Tensor.map (fun value => value / scale) (Tensor.matvec keys query)
+  let logits := Tensor.map (fun value => value / scale) (Tensor.matmul keys query)
   let weights := Tensor.softmax logits ⟨0, Nat.one_pos⟩
-  (logits, weights, Tensor.vecmat weights values)
+  (logits, weights, Tensor.matmul weights values)
 
 private def finite {shape : Shape} (values : Tensor Float shape) : Bool :=
   Tensor.foldl (fun valid value => valid && !value.isNaN && !value.isInf) true values
@@ -124,8 +124,8 @@ private def runCase (tokens width index : Nat) (bytes : ByteArray) : IO Lean.Jso
     (Array.ofFn fun i : Fin width => i).filter fun i => selected.getScalar i
   let reducedQuery ← IO.lazyPure fun _ =>
     Tensor.ofFn fun i : Fin kept.size => query.getScalar kept[i]
-  let reducedKeys ← IO.lazyPure fun _ =>
-    Tensor.matrix fun (i : Fin tokens) (j : Fin kept.size) => keys[(i, kept[j])]
+  let reducedKeys : Tensor Float [tokens, kept.size] ← IO.lazyPure fun _ =>
+    Tensor.ofCoordFn fun (i, j, _) => keys[(i, kept[j])]
   let packFinish ← IO.monoNanosNow
 
   let reducedStart ← IO.monoNanosNow

@@ -38,7 +38,7 @@ def outerTerm {Γ : List Shape} (leading : Shape) (rows columns : Nat)
     (left : Term Γ (leading ++ [rows])) (right : Term Γ (leading ++ [columns])) :
     Term Γ (leading ++ [rows, columns]) :=
   Term.op (PrimOp.binary fun a b => Tensor.zipEach leading [rows, columns]
-    (fun x y => Tensor.matrix fun i j => x.getScalar i * y.getScalar j) a b)
+    (fun x y => Tensor.ofCoordFn fun (i, j, _) => x.getScalar i * y.getScalar j) a b)
     (.cons left (.cons right .nil))
 
 @[simp] theorem eval_outerTerm {α : Type} [Storage α] [Context α] {Γ : List Shape}
@@ -46,7 +46,7 @@ def outerTerm {Γ : List Shape} (leading : Shape) (rows columns : Nat)
     (left : Term Γ (leading ++ [rows])) (right : Term Γ (leading ++ [columns])) :
     Term.eval env (outerTerm leading rows columns left right) =
       Tensor.zipEach leading [rows, columns]
-        (fun x y => Tensor.matrix fun i j => x.getScalar i * y.getScalar j)
+        (fun x y => Tensor.ofCoordFn fun (i, j, _) => x.getScalar i * y.getScalar j)
         (Term.eval env left) (Term.eval env right) := rfl
 
 /-- Multiply every coordinate with the scalar coefficient on the left. -/
@@ -94,8 +94,9 @@ def softCapTerm {Γ : List Shape} (shape : Shape) (cap : Term Γ [])
     {rows columns : Nat} (vector : Tensor α [rows]) (matrix : Tensor α [rows, columns]) :
     (PrimOp.broadcastVecMat [] [] [] rows columns
       (Shape.CanBroadcastTo.refl []) (Shape.CanBroadcastTo.refl [])).specFwd
-        (.cons vector (.cons matrix .nil)) = Tensor.vecmat vector matrix := by
-  simp [PrimOp.broadcastVecMat_specFwd, PrimOp.Internal.vecMatCommonBatchSpec, Tensor.zipEach]
+        (.cons vector (.cons matrix .nil)) = Tensor.matmul vector matrix := by
+  simp [PrimOp.broadcastVecMat_specFwd, PrimOp.Internal.vecMatCommonBatchSpec, Tensor.zipEach,
+    Tensor.mapEach]
 
 @[simp] theorem rmsNormVectorSpec_eq_scale {α : Type} [Storage α] [Context α] {width : Nat}
     (hWidth : 0 < width) (input gamma : Tensor α [width]) :

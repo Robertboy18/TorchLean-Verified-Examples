@@ -51,7 +51,7 @@ padded, so the definition is causal for every history length.
 def forward (conv : ShortConv α width channels)
     (history : List (Tensor α [channels])) : Tensor α [channels] :=
   let zero : Tensor α [channels] := Tensor.zeros [channels]
-  Tensor.dim (fun channel => Tensor.scalar <|
+  Tensor.stackLeading (fun channel => Tensor.scalar <|
     (List.finRange width).foldl (fun total tap =>
       total + Tensor.getScalar (history.getD tap.val zero) channel * Tensor.get2 conv.weight tap channel)
       (Tensor.getScalar conv.bias channel))
@@ -62,7 +62,7 @@ theorem forward_take (conv : ShortConv α width channels)
     (history : List (Tensor α [channels])) :
     conv.forward (history.take width) = conv.forward history := by
   unfold forward
-  apply congrArg Tensor.dim
+  apply congrArg Tensor.stackLeading
   funext channel
   apply congrArg Tensor.scalar
   apply List.foldl_ext
@@ -117,17 +117,17 @@ write.
 -/
 def update (state : State α keyDim valueDim) (input : KDA.Input α keyDim valueDim) :
     State α keyDim valueDim :=
-  let decayed := Tensor.dim fun row => Tensor.dim fun column => Tensor.scalar <|
+  let decayed := Tensor.stackLeading fun row => Tensor.stackLeading fun column => Tensor.scalar <|
     Tensor.getScalar input.retention row * Tensor.get2 state row column
-  let correction := Tensor.vecmat input.key decayed
+  let correction := Tensor.matmul input.key decayed
   Tensor.zipWith (· + ·)
     (Tensor.zipWith (· - ·) decayed
       (Tensor.zipWith (· * ·)
         (Tensor.full [keyDim, valueDim] input.writeStrength)
-        (Tensor.matrix fun row col => input.key.getScalar row * correction.getScalar col)))
+        (Tensor.ofCoordFn fun (row, col, _) => input.key.getScalar row * correction.getScalar col)))
     (Tensor.zipWith (· * ·)
       (Tensor.full [keyDim, valueDim] input.writeStrength)
-      (Tensor.matrix fun row col => input.key.getScalar row * input.value.getScalar col))
+      (Tensor.ofCoordFn fun (row, col, _) => input.key.getScalar row * input.value.getScalar col))
 
 /-- Coordinate form of the factorized KDA update.
 
@@ -136,21 +136,21 @@ delta correction.
 -/
 theorem update_get2 (state : State ℝ keyDim valueDim)
     (input : KDA.Input ℝ keyDim valueDim) (row : Fin keyDim) (column : Fin valueDim) :
-  let decayed := Tensor.dim fun source => Tensor.dim fun target => Tensor.scalar
+  let decayed := Tensor.stackLeading fun source => Tensor.stackLeading fun target => Tensor.scalar
     (Tensor.getScalar input.retention source * Tensor.get2 state source target)
   Tensor.get2 (update state input) row column =
       Tensor.getScalar input.retention row * Tensor.get2 state row column -
         input.writeStrength * Tensor.getScalar input.key row *
-          Tensor.getScalar (Tensor.vecmat input.key decayed) column +
+          Tensor.getScalar (Tensor.matmul input.key decayed) column +
         input.writeStrength * Tensor.getScalar input.key row *
           Tensor.getScalar input.value column := by
-  simp [update, Tensor.matrix, Tensor.get2_eq_getScalar_unstack]
+  simp [update]
   ring
 
 /-- Read the current output after the state update: `o_t = S_tᵀ q_t`. -/
 def read (state : State α keyDim valueDim) (query : Tensor α [keyDim]) :
     Tensor α [valueDim] :=
-  Tensor.vecmat query state
+  Tensor.matmul query state
 
 /-- One recurrence step returns the updated state and its current-token output. -/
 def step (state : State α keyDim valueDim) (input : KDA.Input α keyDim valueDim) :
@@ -249,7 +249,7 @@ def activate (head : KDA.Head α modelDim keyDim valueDim convWidth decayRank)
     Normalize.l2Epsilon
   let value := Tensor.map Activation.silu vPre
   let decayLogit :=
-    Tensor.zipWith (· + ·) (Tensor.vecmat (Tensor.vecmat current head.decayDown) head.decayUp)
+    Tensor.zipWith (· + ·) (Tensor.matmul (Tensor.matmul current head.decayDown) head.decayUp)
       head.decayBias
   let scale := MathFunctions.exp head.decayLogScale
   let retention := Tensor.map
@@ -263,9 +263,9 @@ def prepare (head : KDA.Head α modelDim keyDim valueDim convWidth decayRank)
     (history : List (Tensor α [modelDim])) : KDA.Input α keyDim valueDim :=
   let window := (current :: history).take convWidth
   head.activate logFloor current
-    (head.queryConv.forward (window.map (Tensor.vecmat · head.queryWeight)))
-    (head.keyConv.forward (window.map (Tensor.vecmat · head.keyWeight)))
-    (head.valueConv.forward (window.map (Tensor.vecmat · head.valueWeight)))
+    (head.queryConv.forward (window.map (Tensor.matmul · head.queryWeight)))
+    (head.keyConv.forward (window.map (Tensor.matmul · head.keyWeight)))
+    (head.valueConv.forward (window.map (Tensor.matmul · head.valueWeight)))
 
 /-- Projecting only the convolution window agrees with projecting the complete history, with no
 associativity or real-arithmetic assumption. -/
@@ -273,9 +273,9 @@ theorem prepare_eq_full_history (head : KDA.Head α modelDim keyDim valueDim con
     (logFloor : α) (current : Tensor α [modelDim])
     (history : List (Tensor α [modelDim])) :
     head.prepare logFloor current history = head.activate logFloor current
-      (head.queryConv.forward ((current :: history).map (Tensor.vecmat · head.queryWeight)))
-      (head.keyConv.forward ((current :: history).map (Tensor.vecmat · head.keyWeight)))
-      (head.valueConv.forward ((current :: history).map (Tensor.vecmat · head.valueWeight))) := by
+      (head.queryConv.forward ((current :: history).map (Tensor.matmul · head.queryWeight)))
+      (head.keyConv.forward ((current :: history).map (Tensor.matmul · head.keyWeight)))
+      (head.valueConv.forward ((current :: history).map (Tensor.matmul · head.valueWeight))) := by
   simp [prepare, List.map_take, ShortConv.forward_take]
 
 /-- Construct one head's recurrence input from a fixed newest-first model-width window.
@@ -331,9 +331,9 @@ packed result has the same layout as the GraphSpec graph.
 def gates (layer : KDA.Layer α modelDim heads keyDim valueDim convWidth decayRank)
     (x : Tensor α [modelDim]) :
     Tensor α [heads, valueDim] :=
-  Tensor.dim fun head =>
+  Tensor.stackLeading fun head =>
     Tensor.map Context.sigmoid <|
-      Tensor.vecmat x <| Tensor.dim fun input =>
+      Tensor.matmul x <| Tensor.stackLeading fun input =>
         Tensor.unstack (Tensor.unstack layer.gateWeight input) head
 
 /-- Read every recurrent head, normalize it, apply its output gate, and project back to model
@@ -348,13 +348,13 @@ def readout (state : Tensor α [heads, keyDim, valueDim])
     (outputWeight : Tensor α [heads, valueDim, modelDim])
     (outputNormScale : Tensor α [heads, valueDim]) :
     Tensor α [modelDim] :=
-  let headOutput := Tensor.dim fun h =>
+  let headOutput := Tensor.stackLeading fun h =>
     RMSNorm.scale (KDA.read (Tensor.unstack state h) (Tensor.unstack query h))
       (Tensor.unstack outputNormScale h)
   let gated := gate * headOutput
-  let projectedHeads := Tensor.dim fun h =>
-    Tensor.vecmat (Tensor.unstack gated h) (Tensor.unstack outputWeight h)
-  Tensor.dim fun output => Tensor.scalar <|
+  let projectedHeads := Tensor.stackLeading fun h =>
+    Tensor.matmul (Tensor.unstack gated h) (Tensor.unstack outputWeight h)
+  Tensor.stackLeading fun output => Tensor.scalar <|
     (List.finRange heads).foldl (fun total head =>
       total + Tensor.getScalar (Tensor.unstack projectedHeads head) output) 0
 
@@ -368,8 +368,8 @@ def stepPrepared (layer : KDA.Layer α modelDim heads keyDim valueDim convWidth 
     (state : State α heads keyDim valueDim) (x : Tensor α [modelDim])
     (prepared : Fin heads → KDA.Input α keyDim valueDim) :
     State α heads keyDim valueDim × Tensor α [modelDim] :=
-  let next := Tensor.dim fun h => KDA.update (Tensor.unstack state h) (prepared h)
-  let query := Tensor.dim fun h => (prepared h).query
+  let next := Tensor.stackLeading fun h => KDA.update (Tensor.unstack state h) (prepared h)
+  let query := Tensor.stackLeading fun h => (prepared h).query
   (next, readout next query (layer.gates x) layer.outputWeight layer.outputNormScale)
 
 /-- One token step through every KDA head and the shared output projection. -/
@@ -402,7 +402,7 @@ def rollWindowRaw (current : Tensor α [modelDim])
     Tensor α [1 + (convWidth - 1), modelDim] :=
   let currentRow : Tensor α [1, modelDim] :=
     Tensor.reshape current _ (by simp [Shape.size])
-  let retained := Tensor.take previous 0 (convWidth - 1) (by simp [Shape.axisSize])
+  let retained := Tensor.narrow previous ⟨0, by simp⟩ 0 (convWidth - 1) (by simp [Shape.extent])
   Tensor.concat currentRow retained
 
 /-- Advance the fixed newest-first short-convolution window by one token.

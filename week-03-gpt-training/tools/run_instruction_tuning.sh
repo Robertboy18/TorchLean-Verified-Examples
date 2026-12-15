@@ -87,7 +87,7 @@ cd "$repo"
 lake -R -K cuda=true build train_torchlean_gpt
 
 echo "Stage 1: 10M scheduled tokens from dialogue-bounded SmolTalk records"
-LEAN_PROFILE=1 lake -R -K cuda=true exe train_torchlean_gpt --device cuda \
+TORCHLEAN_PROFILE=build/profile/stage1 lake -R -K cuda=true exe train_torchlean_gpt --device cuda \
   --preset gpt2-small \
   --train-bin "$week/data/smol-smoltalk-10m/train.bin" \
   --val-bin "$week/data/smol-smoltalk-10m/val.bin" \
@@ -119,7 +119,7 @@ fi
 write_selection "$stage1/selected-checkpoint.json" "$best1_step" "$best1_loss" "$best1"
 
 echo "Stage 2: 50M scheduled tokens from balanced dialogue-bounded SmolTalk2 records"
-LEAN_PROFILE=1 lake -R -K cuda=true exe train_torchlean_gpt --device cuda \
+TORCHLEAN_PROFILE=build/profile/stage2 lake -R -K cuda=true exe train_torchlean_gpt --device cuda \
   --preset gpt2-small \
   --train-bin "$week/data/smoltalk2-balanced-50m/train.bin" \
   --val-bin "$week/data/smoltalk2-balanced-50m/val.bin" \

@@ -9,7 +9,7 @@ module
 public import KimiK3.FeedForward.Expert
 public import KimiK3.FeedForward.Routing
 import TorchLean.NN.Gradients.Activation
-import TorchLean.Tensor.LinearAlgebra.Real
+import TorchLean.Tensor.LinearAlgebra.Matrix
 
 /-!
 # Stable LatentMoE
@@ -57,7 +57,7 @@ def rawRouterScores
     (moe : StableLatentMoE α modelDim latentDim sharedHidden routedHidden numShared numRouted
       activeExperts)
     (x : Tensor α [modelDim]) : Tensor α [numRouted] :=
-  Tensor.sigmoid (Tensor.vecmat x moe.routerWeight)
+  Tensor.sigmoid (Tensor.matmul x moe.routerWeight)
 
 /-- Every raw routing score is strictly positive, since it is a sigmoid output. -/
 theorem rawRouterScores_pos
@@ -95,7 +95,7 @@ theorem selectedRouterScoreTotal_pos
     0 < Tensor.sum
     (Tensor.ofFn fun slot => Tensor.getScalar (moe.rawRouterScores x) (route slot)) := by
   let _ : Nonempty (Fin activeExperts) := Fin.pos_iff_nonempty.mp hActive
-  rw [Tensor.sum_vec]
+  rw [Tensor.sum_vector]
   simp only [Tensor.getScalar_ofFn]
   exact Finset.sum_pos
     (fun slot _ => moe.rawRouterScores_pos x (route slot))
@@ -123,7 +123,7 @@ theorem routeWeights_sum_eq_one
     (route : Route numRouted activeExperts) (x : Tensor ℝ [modelDim])
     (hActive : 0 < activeExperts) :
     Tensor.sum (moe.routeWeights route x) = 1 := by
-  rw [Tensor.sum_vec]
+  rw [Tensor.sum_vector]
   simp_rw [moe.routeWeights_apply route x hActive]
   rw [← Finset.sum_div]
   have hTotal := moe.selectedRouterScoreTotal_pos route x hActive
@@ -131,7 +131,7 @@ theorem routeWeights_sum_eq_one
       (∑ slot, Tensor.getScalar (moe.rawRouterScores x) (route slot)) =
         Tensor.sum
           (Tensor.ofFn fun slot => Tensor.getScalar (moe.rawRouterScores x) (route slot)) := by
-    rw [Tensor.sum_vec]
+    rw [Tensor.sum_vector]
     simp only [Tensor.getScalar_ofFn]
   rw [hNumerator]
   exact div_self hTotal.ne'
@@ -152,7 +152,7 @@ def routedAggregate
       activeExperts)
     (route : Route numRouted activeExperts) (gateCap upCap : α)
     (x : Tensor α [modelDim]) : Tensor α [latentDim] :=
-  let latent := Tensor.vecmat x moe.downProject
+  let latent := Tensor.matmul x moe.downProject
   let weights := moe.routeWeights route x
   (List.finRange activeExperts).foldl
     (fun total slot =>
@@ -171,7 +171,7 @@ def forward
     (x : Tensor α [modelDim]) : Tensor α [modelDim] :=
   let shared := moe.sharedOutput gateCap upCap x
   let routed := moe.routedAggregate route gateCap upCap x
-  shared + Tensor.vecmat (RMSNorm.scale routed moe.routedNormScale) moe.upProject
+  shared + Tensor.matmul (RMSNorm.scale routed moe.routedNormScale) moe.upProject
 
 /-- Route a real-valued token using Eq. 13's bias-adjusted scores. -/
 noncomputable def route
@@ -245,7 +245,7 @@ structure MXExecution {latentBlocks hiddenBlocks : Nat} (format : Microscaling.F
   /-- Certified microscaled execution for each selected expert. -/
   selected : ∀ slot,
     MXFP4Expert.Execution format (scales (route slot)) (moe.routed (route slot))
-      gateCap upCap (Tensor.vecmat input moe.downProject)
+      gateCap upCap (Tensor.matmul input moe.downProject)
 
 /-- Weighted latent output of the selected microscaled experts. -/
 noncomputable def routedAggregateMX {latentBlocks hiddenBlocks : Nat}
@@ -276,7 +276,7 @@ noncomputable def forwardMX {latentBlocks hiddenBlocks : Nat}
     Tensor ℝ [modelDim] :=
   let shared := moe.sharedOutput gateCap upCap input
   let routed := moe.routedAggregateMX route gateCap upCap input execution
-  shared + Tensor.vecmat (RMSNorm.scale routed moe.routedNormScale) moe.upProject
+  shared + Tensor.matmul (RMSNorm.scale routed moe.routedNormScale) moe.upProject
 
 end StableLatentMoE
 

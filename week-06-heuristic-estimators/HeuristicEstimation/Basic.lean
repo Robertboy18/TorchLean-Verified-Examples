@@ -8,9 +8,9 @@ module
 
 public import Mathlib.Probability.Moments.Covariance
 public import TorchLean.Tensor.Context.Real
-public import TorchLean.Tensor.LinearAlgebra.Real
+public import TorchLean.Tensor.LinearAlgebra.Matrix
 public import TorchLean.Tensor.Operations
-public import TorchLean.Tensor.Reduce.Real
+public import TorchLean.Tensor.Reduce.Sum
 
 /-!
 # Shared inputs and expectation identities
@@ -31,12 +31,22 @@ namespace HeuristicEstimation
 open TorchLean MeasureTheory ProbabilityTheory
 open scoped BigOperators
 
-/-- Entry `(i, j)` of `Tensor.matrix f` is `f i j`. -/
+/-- Entry `(i, j)` of a matrix built by `Tensor.ofCoordFn` is the coordinate function at
+`(i, j, ())`. -/
+theorem ofCoordFn_entry {α : Type} [Storage α] {m n : Nat}
+    (values : Shape.Coord [m, n] → α) (i : Fin m) (j : Fin n) :
+    (Tensor.ofCoordFn values : Tensor α [m, n])[(i, j)] = values (i, j, PUnit.unit) := by
+  change (Tensor.ofCoordFn values : Tensor α [m, n]) (i, j, PUnit.unit) = _
+  rw [Tensor.get_ofCoordFn]
+
+/-- Entry `(i, j)` of `Tensor.ofCoordFn fun (row, column, _) => f row column` is `f i j`. -/
 theorem matrix_entry {α : Type} [Storage α] {m n : Nat}
     (f : Fin m → Fin n → α) (i : Fin m) (j : Fin n) :
-    (Tensor.matrix f)[(i, j)] = f i j := by
-  change (Tensor.unstack (Tensor.matrix f) i).getScalar j = _
-  simp [Tensor.matrix]
+    (Tensor.ofCoordFn fun (row, column, _) => f row column : Tensor α [m, n])[(i, j)] =
+      f i j := by
+  change (Tensor.ofCoordFn fun (row, column, _) => f row column : Tensor α [m, n])
+    (i, j, PUnit.unit) = f i j
+  rw [Tensor.get_ofCoordFn]
 
 /-- Multiply one input by a mixture of itself and a second input, entry by entry. -/
 def response {α : Type} [Storage α] [One α] [Mul α] [Add α] [Sub α]

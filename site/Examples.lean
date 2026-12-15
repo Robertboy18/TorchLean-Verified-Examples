@@ -58,7 +58,7 @@ def keys : Tensor Rat [4, 2] :=
 -- Their moments over the four rows, in exact rationals.
 def queryMean : Tensor Rat [2] := Tensor.ofFn fun i => (∑ c : Fin 4, queries[(c, i)]) / 4
 def keyMean : Tensor Rat [2] := Tensor.ofFn fun i => (∑ c : Fin 4, keys[(c, i)]) / 4
-def crossCovariance : Tensor Rat [2, 2] := Tensor.matrix fun i j =>
+def crossCovariance : Tensor Rat [2, 2] := Tensor.ofCoordFn fun (i, j, _) =>
   (∑ c : Fin 4, (queries[(c, i)] - queryMean.getScalar i) *
     (keys[(c, j)] - keyMean.getScalar j)) / 4
 
@@ -222,14 +222,14 @@ example {d h o : Nat} (expert : KimiK3.Expert ℝ d h o)
     |(expert.forward 4 25 input).getScalar k| ≤
       100 * ∑ j : Fin h, |Tensor.get2 expert.downWeight j k| := by
   let z := KimiK3.SiTU.vector 4 25
-    (Tensor.vecmat input expert.gateWeight) (Tensor.vecmat input expert.upWeight)
+    (Tensor.matmul input expert.gateWeight) (Tensor.matmul input expert.upWeight)
   have hz (j : Fin h) : |z.getScalar j| ≤ 100 := by
     simpa only [z, KimiK3.SiTU.vector, Tensor.getScalar_zipWith] using
       KimiK3.SiTU.paper_caps_bound
-        ((Tensor.vecmat input expert.gateWeight).getScalar j)
-        ((Tensor.vecmat input expert.upWeight).getScalar j)
-  change |(Tensor.vecmat z expert.downWeight).getScalar k| ≤ _
-  rw [Tensor.vecmat, Tensor.getScalar_contract_vecMat_eq_sum]
+        ((Tensor.matmul input expert.gateWeight).getScalar j)
+        ((Tensor.matmul input expert.upWeight).getScalar j)
+  change |(Tensor.matmul z expert.downWeight).getScalar k| ≤ _
+  rw [Tensor.matmul_vectorMatrix_eq_contract, Tensor.getScalar_contract_vecmat_eq_sum]
   calc
     |∑ j : Fin h, z.getScalar j * Tensor.get2 expert.downWeight j k| ≤
         ∑ j : Fin h, |z.getScalar j * Tensor.get2 expert.downWeight j k| :=
@@ -323,7 +323,7 @@ def gpuRows : IO (Tensor Float32 [2]) :=
   (rowSum 3).run (.singleton matrix) [2] (device := .cuda)
 
 #check Program.eval_eq_reference
-#check Program.lower_correct
+#check Program.eval_targetLower_eq_reference
 -- ANCHOR_END: tensorRows
 
 -- ANCHOR: tensorPrecision
@@ -366,9 +366,9 @@ def blend (weight left right : Float32) : Float32 :=
 def left : Tensor Float32 [3] := [0, 4, 8]
 def right : Tensor Float32 [3] := [8, 4, 0]
 
-#eval (blend 0.25).zip left right
+#eval (blend 0.25).zipWith left right
 def gpuBlend : IO (Tensor Float32 [3]) :=
-  (blend 0.25).zip left right (device := .cuda)
+  (blend 0.25).zipWith left right (device := .cuda)
 -- ANCHOR_END: tensorBlend
 
 -- ANCHOR: tensorRelaxation
@@ -428,6 +428,7 @@ example (target x : ℝ) :
 -- ANCHOR: tensorContraction
 open TorchLean
 open TorchLean.Tensor
+open scoped TorchLean.Einops
 
 namespace ContractionExample
 
@@ -450,6 +451,7 @@ end ContractionExample
 -- ANCHOR: tensorPatterns
 open TorchLean
 open TorchLean.Tensor
+open scoped TorchLean.Einops
 
 namespace ShapeExample
 
@@ -475,6 +477,7 @@ end ShapeExample
 -- ANCHOR: tensorAttention
 open TorchLean
 open TorchLean.Tensor
+open scoped TorchLean.Einops
 
 namespace AttentionExample
 
@@ -516,7 +519,7 @@ def model :=
 def trainer := Trainer.create model
   { objective := .mse
     optimizer := optim.adam { lr := 0.03 }
-    device := .cpu }
+    backend := .maintained .cpu }
 -- ANCHOR_END: tensorModel
 
 -- ANCHOR: tensorChainRule

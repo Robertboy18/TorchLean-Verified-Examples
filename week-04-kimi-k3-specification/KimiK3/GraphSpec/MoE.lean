@@ -49,7 +49,7 @@ abbrev Inputs (modelDim : Nat) : List Shape :=
 def initialParams (modelDim latentDim sharedHidden routedHidden numShared numRouted : Nat) :
     TorchLean.TensorPack Float
       (Params modelDim latentDim sharedHidden routedHidden numShared numRouted) :=
-  TorchLean.TensorPack.zero
+  TorchLean.TensorPack.fill 0
 
 /-- Pack the mathematical MoE record into the graph's expert-bank layout. -/
 def parameters {α : Type} [Storage α]
@@ -60,12 +60,12 @@ def parameters {α : Type} [Storage α]
       (Params modelDim latentDim sharedHidden routedHidden numShared numRouted) :=
   .cons moe.downProject <| .cons moe.upProject <| .cons moe.routedNormScale <|
     .cons moe.routerWeight <| .cons moe.routerBias <|
-      .cons (Tensor.dim fun expert => (moe.shared expert).gateWeight) <|
-        .cons (Tensor.dim fun expert => (moe.shared expert).upWeight) <|
-          .cons (Tensor.dim fun expert => (moe.shared expert).downWeight) <|
-            .cons (Tensor.dim fun expert => (moe.routed expert).gateWeight) <|
-              .cons (Tensor.dim fun expert => (moe.routed expert).upWeight) <|
-                .cons (Tensor.dim fun expert => (moe.routed expert).downWeight) .nil
+      .cons (Tensor.stackLeading fun expert => (moe.shared expert).gateWeight) <|
+        .cons (Tensor.stackLeading fun expert => (moe.shared expert).upWeight) <|
+          .cons (Tensor.stackLeading fun expert => (moe.shared expert).downWeight) <|
+            .cons (Tensor.stackLeading fun expert => (moe.routed expert).gateWeight) <|
+              .cons (Tensor.stackLeading fun expert => (moe.routed expert).upWeight) <|
+                .cons (Tensor.stackLeading fun expert => (moe.routed expert).downWeight) .nil
 
 /-- Package one token and its SiTU caps in the graph input layout. -/
 def inputs {α : Type} [Storage α] {modelDim : Nat}
@@ -156,13 +156,13 @@ theorem modelGivenRoute_specFwd_eq_forward
     List.cons_append, List.nil_append,
     Args.vars, Args.weakenLeft, Args.rename, Term.rename_var, Term.eval_mk, Term.eval_var,
     Env.tget, Pack.append, Term.eval_op, Term.evalArgs, Term.eval_sum,
-    List.foldl_map, eval_selectLeadingTerm, Tensor.unstack_dim, Expert.eval_term, Tensor.item_scalar,
+    List.foldl_map, eval_selectLeadingTerm, Tensor.unstack_stackLeading, Expert.eval_term,
     PrimOp.add_specFwd, broadcastVecMat_scalar_specFwd, PrimOp.sigmoid_specFwd,
     eval_scaleTerm, PrimOp.rmsNorm_specFwd, rmsNormSpec_scalar_eq_scale,
     KimiK3.StableLatentMoE.forward, KimiK3.StableLatentMoE.sharedOutput,
     KimiK3.StableLatentMoE.routedAggregate, KimiK3.StableLatentMoE.routeWeights,
     KimiK3.StableLatentMoE.rawRouterScores, KimiK3.Expert.forward,
-    Tensor.getScalar, Tensor.zeros]
+    Tensor.getScalar, Tensor.item, Tensor.unstack_apply, Tensor.scalar_apply, Tensor.zeros]
 
 /--
 The sparse graph specialized to the route this model selects for this token.

@@ -93,7 +93,7 @@ noncomputable def step (model : LanguageModel ℝ cfg decayRank) (state : model.
   let result := Layers.step model (List.finRange cfg.numLayers) state
     (BackboneLayer.initialDepthState embedding)
   let hidden := RMSNorm.scale (result.2.retrieve model.finalQuery) model.finalNormScale
-  (result.1, Tensor.vecmat hidden model.vocabularyHead)
+  (result.1, Tensor.matmul hidden model.vocabularyHead)
 
 /-- Run a fixed-length embedding tensor and return the state needed by the next chunk. -/
 noncomputable def run {length : Nat} (model : LanguageModel ℝ cfg decayRank)
@@ -103,7 +103,8 @@ noncomputable def run {length : Nat} (model : LanguageModel ℝ cfg decayRank)
     (List.ofFn fun index => embeddings.unstack index)
   have hLength : result.2.length = length := by
     rw [CausalScan.outputs_length, List.length_ofFn]
-  (result.1, Tensor.dim fun index => result.2.get ⟨index.val, by rw [hLength]; exact index.isLt⟩)
+  (result.1, Tensor.stackLeading fun index =>
+    result.2.get ⟨index.val, by rw [hLength]; exact index.isLt⟩)
 
 /-- Streaming from the initial state reproduces the full-sequence logits. It holds for every
 sequence length and every parameter value, with sparse layers taking the model's own
@@ -116,7 +117,7 @@ theorem run_eq_logits {length : Nat} (model : LanguageModel ℝ cfg decayRank)
     (fun states index => (model.layer index).forward model.activeExperts_le states)
     (inputs.map BackboneLayer.initialDepthState)
   let finish := fun depth : AttnRes.BlockState ℝ cfg.hiddenDim =>
-    Tensor.vecmat (RMSNorm.scale (depth.retrieve model.finalQuery) model.finalNormScale)
+    Tensor.matmul (RMSNorm.scale (depth.retrieve model.finalQuery) model.finalNormScale)
       model.vocabularyHead
   have hOutputs : (CausalScan.run model.step model.initialState inputs).2 = final.map finish := by
     -- Separate embedding preparation and logit projection from the shared decoder scan.
@@ -129,7 +130,7 @@ theorem run_eq_logits {length : Nat} (model : LanguageModel ℝ cfg decayRank)
     simp only
     exact congrArg (List.map finish)
       (Layers.scan_eq_fold model (List.finRange cfg.numLayers) _)
-  simp only [run, logits, forwardHidden, Tensor.unstack_dim]
+  simp only [run, logits, forwardHidden, Tensor.unstack_stackLeading]
   congr 1
   funext index
   change (CausalScan.run model.step model.initialState inputs).2.get _ =
@@ -140,11 +141,11 @@ private theorem concat_rows {α : Type} [Storage α] {leftLength rightLength : N
     {shape : Shape} (left : Tensor α (leftLength :: shape))
     (right : Tensor α (rightLength :: shape)) :
     Tensor.concat left right =
-      Tensor.dim (Fin.append (fun index => Tensor.unstack left index)
+      Tensor.stackLeading (Fin.append (fun index => Tensor.unstack left index)
         (fun index => Tensor.unstack right index)) := by
   calc
-    Tensor.concat left right = Tensor.dim (Tensor.concat left right).unstack :=
-      (Tensor.dim_unstack _).symm
+    Tensor.concat left right = Tensor.stackLeading (Tensor.concat left right).unstack :=
+      (Tensor.stackLeading_unstack _).symm
     _ = _ := by
       congr 1
       funext index
@@ -171,7 +172,7 @@ theorem run_append {leftLength rightLength : Nat} (model : LanguageModel ℝ cfg
       (List.ofFn fun index => Tensor.unstack left index) ++
         (List.ofFn fun index => Tensor.unstack right index) := by
     rw [concat_rows]
-    simp only [Tensor.unstack_dim, List.ofFn_fin_append]
+    simp only [Tensor.unstack_stackLeading, List.ofFn_fin_append]
   have hScan : CausalScan.run model.step state
       (List.ofFn fun index => Tensor.unstack (Tensor.concat left right) index) =
       (second.1, first.2 ++ second.2) := by
@@ -185,9 +186,9 @@ theorem run_append {leftLength rightLength : Nat} (model : LanguageModel ℝ cfg
     exact hState
   · dsimp only
     conv_rhs => rw [concat_rows]
-    apply congrArg Tensor.dim
+    apply congrArg Tensor.stackLeading
     funext index
-    simp only [List.get_eq_getElem, Tensor.unstack_dim]
+    simp only [List.get_eq_getElem, Tensor.unstack_stackLeading]
     rw [List.getElem_of_eq (congrArg Prod.snd hScan)]
     change (first.2 ++ second.2).get _ = _
     by_cases h : index.val < leftLength

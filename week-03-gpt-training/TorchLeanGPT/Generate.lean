@@ -59,14 +59,10 @@ def answer
   let stopToken ← CLI.orThrow exeName <| Chat.endOfTextToken tokenizer
   let steps ← CLI.orThrow exeName <|
     config.continuationLength modelCfg.sequenceLength promptIds.length
-  let allIds ← LeanProfiler.span "chat.generate"
+  let allIds ← Run.profileSpan "chat.generate"
     (Run.generateIds modelCfg 1 predict promptIds steps
       config.temperature config.topK config.seed config.repeatPenalty config.repeatWindow
       (some stopToken))
-    (metadata :=
-      { phase := some "generation"
-        activity := some "interactive-chat"
-        stepIndex := some steps })
   let suffix := Chat.beforeToken stopToken (allIds.drop promptIds.length)
   let decoded ← CLI.orThrow exeName <| Text.GPT2BPE.decode tokenizer suffix.toArray
   pure <| Chat.trimGeneratedTurn decoded
@@ -112,22 +108,17 @@ def run (opts : Session.Config) (args : List String) : IO Unit := do
       let actualParameterCount :=
         (model.stateShapes).foldl
           (fun total shape => total + Shape.size shape) 0
-      let tokenizer ← LeanProfiler.span "tokenizer.load"
+      let tokenizer ← Run.profileSpan "tokenizer.load"
         (Text.GPT2BPE.load config.tokenizerVocab config.tokenizerMerges
           (progress := true) (label := exeName))
-        (metadata := { phase := some "data", activity := some "tokenizer" })
-      let evalDef := nn.CausalTransformer.objective cfg model (mode := .eval)
-      let runtimeModule ← LeanProfiler.span "model.initialize"
-        (Module.instantiate evalDef opts (α := Float))
-        (metadata :=
-          { phase := some "initialization"
-            activity := some "parameters"
-            backend := some (Run.backendProfileName opts)
-            dtype := some "Float"
-            device := some opts.device.cliName })
-      LeanProfiler.span "checkpoint.load"
+      let evalDef := nextTokenObjective cfg model (mode := .eval)
+      let runtimeModule ← Run.profileSpan "model.initialize"
+        (nn.ObjectiveModule.instantiate evalDef opts (α := Float))
+        (backend? := some (Run.backendProfileName opts))
+        (dtype? := some "Float")
+        (device? := some opts.device.cliName)
+      Run.profileSpan "checkpoint.load"
         (Run.loadModelParams runtimeModule config.checkpoint)
-        (metadata := { phase := some "checkpoint", activity := some "load" })
       let predict ← runtimeModule.indexedPredictor model
       IO.println s!"loaded {actualParameterCount} parameters on {opts.device.cliName}"
       match config.message? with
@@ -141,10 +132,10 @@ def run (opts : Session.Config) (args : List String) : IO Unit := do
 
 /-- Program entrypoint. -/
 def main (args : List String) : IO UInt32 := do
-  if CLI.hasHelp args then
+  if CLI.isHelpRequested args then
     IO.println usage
     return 0
-  LeanProfiler.profileFromEnvironment "torchlean-gpt.generate" <|
+  Run.withProfiler "torchlean-gpt.generate" <|
     Run.runFloatCommand exeName args "TorchLean GPT text generation" run (defaultSeed := 1337)
 
 end Generate

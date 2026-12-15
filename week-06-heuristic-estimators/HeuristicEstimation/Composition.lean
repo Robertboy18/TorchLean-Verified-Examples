@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 module
 
 public import TorchLean.NN.Tape.Graph
-public import TorchLean.Tensor.Reduce.Real
+public import TorchLean.Tensor.Reduce.Sum
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Tactic.Ring
 
@@ -29,7 +29,7 @@ the input term in expectation.
 namespace HeuristicEstimation.Composition
 
 open TorchLean Tape
-open Tensor.Rep (dot)
+open Tensor renaming dotProduct → dot
 open scoped BigOperators
 
 variable {α : Type} [Storage α]
@@ -91,7 +91,7 @@ def nodeRemainder {data : Type} {inputs : List Shape} {output : Shape}
 /-- Paired with `seed`, a node's output change is its input change paired with the VJP of
 `seed`, plus the paired remainder. -/
 theorem node_difference {data : Type} {inputs : List Shape} {output : Shape}
-    (node : NodeData α data inputs output) (correct : node.Correct)
+    (node : NodeData α data inputs output) (correct : node.IsAdjoint)
     (values reference : TorchLean.TensorPack α inputs) (parameters : data)
     (seed : Tensor α output) :
     dot (node.forward values parameters - node.forward reference parameters)
@@ -108,7 +108,7 @@ theorem node_difference {data : Type} {inputs : List Shape} {output : Shape}
 The recursion follows `GraphData.backpropCtx`, with the same saved reference values, VJPs and context
 addition.
 -/
-def remainder {data : Type} {inputs : List Shape} {outputs : List Shape}
+def remainder {data : Type} {inputs : List Shape} {outputs : SnocList Shape}
     (graph : GraphData α data inputs outputs)
     (values reference : TorchLean.TensorPack α inputs) (parameters : data)
     (seed : TorchLean.TensorPack α (inputs ++ outputs)) : α :=
@@ -116,7 +116,7 @@ def remainder {data : Type} {inputs : List Shape} {outputs : List Shape}
   | .nil => 0
   | .snoc (ss := previousShapes) (τ := output) previous node =>
       let previousSeed := Pack.cast
-        (List.append_assoc inputs previousShapes [output]).symm seed
+        (SnocList.append_toList_snoc inputs previousShapes output).symm seed
       let split := Pack.unsnoc previousSeed
       let referenceContext := previous.eval reference parameters
       let contribution := node.vjp referenceContext parameters split.2
@@ -128,8 +128,8 @@ def remainder {data : Type} {inputs : List Shape} {outputs : List Shape}
 /-- A graph's paired output change is its input change paired with the reverse-pass cotangent,
 plus `remainder`. The seed covers the whole typed context, so shared nodes and seeds on
 intermediate values are included. -/
-theorem eval_difference {data : Type} {inputs : List Shape} {outputs : List Shape}
-    (graph : GraphData α data inputs outputs) (correct : graph.Correct) :
+theorem eval_difference {data : Type} {inputs : List Shape} {outputs : SnocList Shape}
+    (graph : GraphData α data inputs outputs) (correct : graph.IsAdjoint) :
     ∀ (values reference : TorchLean.TensorPack α inputs) (parameters : data)
       (seed : TorchLean.TensorPack α (inputs ++ outputs)),
       TensorPack.dotList
@@ -142,7 +142,7 @@ theorem eval_difference {data : Type} {inputs : List Shape} {outputs : List Shap
   induction graph with
   | nil =>
       intro values reference parameters seed
-      simp only [GraphData.eval, GraphData.backpropCtx, remainder, sub_cast,
+      simp only [GraphData.eval, GraphData.backpropCtx_nil, remainder, sub_cast,
         TensorPack.dotList_cast_left, add_zero]
   | snoc previous node ih =>
       intro values reference parameters seed
@@ -150,8 +150,7 @@ theorem eval_difference {data : Type} {inputs : List Shape} {outputs : List Shap
       obtain ⟨previousCorrect, nodeCorrect⟩ := correct
       let fullContext := previous.eval values parameters
       let referenceContext := previous.eval reference parameters
-      let same : (inputs ++ previousShapes) ++ [output] =
-          inputs ++ (previousShapes ++ [output]) := List.append_assoc inputs previousShapes [output]
+      let same := SnocList.append_toList_snoc inputs previousShapes output
       let previousSeed := Pack.cast same.symm seed
       let split := Pack.unsnoc previousSeed
       let contribution := node.vjp referenceContext parameters split.2
@@ -207,7 +206,7 @@ theorem dot_abs_le {shape : Shape} (error seed radius : Tensor ℝ shape)
     (within : ∀ coordinate, |error coordinate| ≤ radius coordinate) :
     |dot error seed| ≤ dot (Tensor.map abs seed) radius := by
   classical
-  simp only [Tensor.Rep.dot, Tensor.map_apply]
+  simp only [Tensor.dotProduct, Tensor.map_apply]
   calc
     |∑ coordinate : shape.Coord, error coordinate * seed coordinate| ≤
         ∑ coordinate : shape.Coord, |error coordinate * seed coordinate| :=
@@ -223,14 +222,14 @@ theorem dot_abs_le {shape : Shape} (error seed radius : Tensor ℝ shape)
 This is the local proof obligation for whatever computes the radii, typically from the reference
 execution and the input region.
 -/
-def Within {data : Type} {inputs : List Shape} {outputs : List Shape}
+def Within {data : Type} {inputs : List Shape} {outputs : SnocList Shape}
     (graph : GraphData ℝ data inputs outputs)
     (values reference : TorchLean.TensorPack ℝ inputs) (parameters : data)
     (radii : TorchLean.TensorPack ℝ outputs) : Prop :=
   match graph with
   | .nil => True
-  | .snoc previous node =>
-      let split := Pack.unsnoc radii
+  | .snoc (ss := previousShapes) (τ := output) previous node =>
+      let split := Pack.unsnoc (Pack.cast (SnocList.toList_snoc previousShapes output) radii)
       Within previous values reference parameters split.1 ∧
         ∀ coordinate,
           |nodeRemainder node (previous.eval values parameters)
@@ -242,7 +241,7 @@ reverse pass.
 Only the reference execution is evaluated. Cotangents still accumulate at shared nodes as they
 do in the reverse pass.
 -/
-noncomputable def bound {data : Type} {inputs : List Shape} {outputs : List Shape}
+noncomputable def bound {data : Type} {inputs : List Shape} {outputs : SnocList Shape}
     (graph : GraphData ℝ data inputs outputs)
     (reference : TorchLean.TensorPack ℝ inputs) (parameters : data)
     (seed : TorchLean.TensorPack ℝ (inputs ++ outputs))
@@ -251,9 +250,10 @@ noncomputable def bound {data : Type} {inputs : List Shape} {outputs : List Shap
   | .nil => 0
   | .snoc (ss := previousShapes) (τ := output) previous node =>
       let previousSeed := Pack.cast
-        (List.append_assoc inputs previousShapes [output]).symm seed
+        (SnocList.append_toList_snoc inputs previousShapes output).symm seed
       let splitSeed := Pack.unsnoc previousSeed
-      let splitRadius := Pack.unsnoc radii
+      let splitRadius :=
+        Pack.unsnoc (Pack.cast (SnocList.toList_snoc previousShapes output) radii)
       let referenceContext := previous.eval reference parameters
       let contribution := node.vjp referenceContext parameters splitSeed.2
       bound previous reference parameters
@@ -262,7 +262,7 @@ noncomputable def bound {data : Type} {inputs : List Shape} {outputs : List Shap
 
 /-- Local remainder certificates (`Within`) bound the whole graph remainder by `bound`, which
 uses only the reference execution. -/
-theorem remainder_le_bound {data : Type} {inputs : List Shape} {outputs : List Shape}
+theorem remainder_le_bound {data : Type} {inputs : List Shape} {outputs : SnocList Shape}
     (graph : GraphData ℝ data inputs outputs) :
     ∀ (values reference : TorchLean.TensorPack ℝ inputs) (parameters : data)
       (seed : TorchLean.TensorPack ℝ (inputs ++ outputs))
@@ -278,9 +278,10 @@ theorem remainder_le_bound {data : Type} {inputs : List Shape} {outputs : List S
       intro values reference parameters seed radii within
       rename_i previousShapes output
       let previousSeed := Pack.cast
-        (List.append_assoc inputs previousShapes [output]).symm seed
+        (SnocList.append_toList_snoc inputs previousShapes output).symm seed
       let splitSeed := Pack.unsnoc previousSeed
-      let splitRadius := Pack.unsnoc radii
+      let splitRadius :=
+        Pack.unsnoc (Pack.cast (SnocList.toList_snoc previousShapes output) radii)
       let contribution := node.vjp (previous.eval reference parameters) parameters splitSeed.2
       let accumulated := TorchLean.TensorPack.add splitSeed.1 contribution
       change Within previous values reference parameters splitRadius.1 ∧ _ at within

@@ -93,14 +93,14 @@ private def fit (model : TorchLean.Linear Rat 64 10)
     Tensor Rat [64] × Tensor Rat [64, 64] × Tensor Rat [64] :=
   let mean := Tensor.ofFn fun i : Fin 64 =>
     (∑ s : Fin samples.size, samples[s.val]!.1.getScalar i) / samples.size
-  let covariance := Tensor.matrix fun i j : Fin 64 =>
+  let covariance : Tensor Rat [64, 64] := Tensor.ofCoordFn fun (i, j, _) =>
     (∑ s : Fin samples.size,
       (samples[s.val]!.1.getScalar i - mean.getScalar i) *
         (samples[s.val]!.1.getScalar j - mean.getScalar j)) / samples.size
-  let gram := Tensor.matrix fun i j : Fin 64 => covariance[(i, j)] *
-    ∑ c : Fin 10, model.weights[(c, i)] * model.weights[(c, j)]
+  let gram : Tensor Rat [64, 64] := Tensor.ofCoordFn fun (i, j, _) => covariance[(i, j)] *
+    ∑ c : Fin 10, model.weight[(c, i)] * model.weight[(c, j)]
   let magnitude := Tensor.ofFn fun i : Fin 64 =>
-    ∑ c : Fin 10, model.weights[(c, i)] ^ 2
+    ∑ c : Fin 10, model.weight[(c, i)] ^ 2
   (mean, gram, magnitude)
 
 /-- Remove the coordinate causing the smallest increase in total calibration output MSE. -/
@@ -121,12 +121,12 @@ private def select (order : Array (Fin 64)) (retained : Nat) : Tensor Bool [64] 
 private def evaluate (model : TorchLean.Linear Rat 64 10) (mean : Tensor Rat [64])
     (samples : Array (Tensor Rat [64] × Nat)) (keep : Tensor Bool [64]) : IO Json := do
   let coordinates := (Array.finRange 64).filter fun i => keep.getScalar i
-  let packed := Tensor.matrix fun (c : Fin 10) (i : Fin coordinates.size) =>
-    model.weights[(c, coordinates[i])]
+  let packed : Tensor Rat [10, coordinates.size] := Tensor.ofCoordFn fun (c, i, _) =>
+    model.weight[(c, coordinates[i])]
   let anchor := model.forward mean
-  let domain := Tensor.matrix fun c j : Fin 10 => ∑ i : Fin 64,
+  let domain : Tensor Rat [10, 10] := Tensor.ofCoordFn fun (c, j, _) => ∑ i : Fin 64,
     if keep.getScalar i then 0 else
-      |model.weights[(c, i)] - model.weights[(j, i)]| *
+      |model.weight[(c, i)] - model.weight[(j, i)]| *
         max (mean.getScalar i) (1 - mean.getScalar i)
   let started ← IO.monoNanosNow
   let mut records : Array Json := #[]
@@ -140,16 +140,16 @@ private def evaluate (model : TorchLean.Linear Rat 64 10) (mean : Tensor Rat [64
     let full := model.forward input
     let centered := Tensor.ofFn fun i : Fin coordinates.size =>
       input.getScalar coordinates[i] - mean.getScalar coordinates[i]
-    let approximation : Tensor Rat [10] := Tensor.matvec packed centered + anchor
+    let approximation : Tensor Rat [10] := Tensor.matmul packed centered + anchor
     let residual := Tensor.ofFn fun i : Fin 64 =>
       if keep.getScalar i then 0 else input.getScalar i - mean.getScalar i
-    let error := Tensor.matvec model.weights residual
+    let error := Tensor.matmul model.weight residual
     unless Tensor.foldl (fun ok x => ok && x == 0) true (full - approximation - error) do
       throw <| IO.userError "linear residual identity failed"
     let winner := predictedClass approximation
     let original := predictedClass full
     let gapBound := fun j : Fin 10 => ∑ i : Fin 64,
-      |model.weights[(winner, i)] - model.weights[(j, i)]| * |residual.getScalar i|
+      |model.weight[(winner, i)] - model.weight[(j, i)]| * |residual.getScalar i|
     let checked := (Array.finRange 10).all fun j => j == winner || decide
       (gapBound j < approximation.getScalar winner - approximation.getScalar j)
     let checkedDomain := (Array.finRange 10).all fun j => j == winner || decide
@@ -187,10 +187,10 @@ private def quantization (format : FloatFormat)
     match FloatLib.Floats.ExecFloat.Binary.toRat? rounded with
     | some value => pure value
     | none => throw "parameter quantization produced NaN or infinity"
-  let weights ← IO.ofExcept (Tensor.mapM convert model.weights)
+  let weights ← IO.ofExcept (Tensor.mapM convert model.weight)
   let bias ← IO.ofExcept (Tensor.mapM convert model.bias)
   let rounded : TorchLean.Linear Rat 64 10 := ⟨weights, bias⟩
-  let deltaW : Tensor Rat [10, 64] := model.weights - weights
+  let deltaW : Tensor Rat [10, 64] := model.weight - weights
   let deltaB : Tensor Rat [10] := model.bias - bias
   let mut correct := 0
   let mut agreement := 0
@@ -201,7 +201,7 @@ private def quantization (format : FloatFormat)
     let (input, label) := samples[index]!
     let full := model.forward input
     let approximate := rounded.forward input
-    let error : Tensor Rat [10] := Tensor.matvec deltaW input + deltaB
+    let error : Tensor Rat [10] := Tensor.matmul deltaW input + deltaB
     unless Tensor.foldl (fun ok x => ok && x == 0) true (full - approximate - error) do
       throw <| IO.userError "parameter perturbation identity failed"
     let winner := predictedClass approximate

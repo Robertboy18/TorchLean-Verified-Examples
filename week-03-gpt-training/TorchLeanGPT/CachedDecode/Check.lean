@@ -131,7 +131,7 @@ def compareScores (full cached : Array Float) : Except String Difference := do
 
 /--
 Apply the generators' repeat penalty for the history `tokens`, using TorchLean's own
-`penalizeRepeats` so the scores match the ones `Text.next` ranks.
+`penalizeRepeats` so the scores match the ones `Text.nextToken` ranks.
 -/
 def penalizedScores (config : Chat.Config) (tokens : List Nat) (scores : Array Float) :
     Array Float :=
@@ -215,7 +215,7 @@ def checkPrefixes
 def run (opts : Session.Config) (args : List String) : IO Unit := do
   let config ← Chat.Config.parse exeName opts.seed args
   let cfg := config.model.toTorchLean
-  if !opts.usesCUDA then
+  if !opts.isCUDA then
     throw <| IO.userError s!"{exeName}: the incremental cache currently requires --device cuda"
   else if hSeq : cfg.sequenceLength = 0 then
     throw <| IO.userError s!"{exeName}: impossible zero context after validation"
@@ -232,12 +232,12 @@ def run (opts : Session.Config) (args : List String) : IO Unit := do
       let tokenizer ←
         Text.GPT2BPE.load config.tokenizerVocab config.tokenizerMerges
           (progress := true) (label := exeName)
-      let evalDef := nn.CausalTransformer.objective cfg model (mode := .eval)
-      let runtimeModule ← Module.instantiate evalDef opts (α := Float)
+      let evalDef := nextTokenObjective cfg model (mode := .eval)
+      let runtimeModule ← nn.ObjectiveModule.instantiate evalDef opts (α := Float)
       Run.loadModelParams runtimeModule config.checkpoint
       let predict ← runtimeModule.indexedPredictor model
       let decoder ← Runtime.Decoder.initialize cfg
-        (Module.Objective.runtime runtimeModule).trainer.state
+        (ScalarTrainer.state runtimeModule)
       let message := config.message?.getD "What is two plus two?"
       let prompt ← CLI.orThrow exeName <|
         Chat.encodeDialoguePrompt tokenizer config.systemPrompt [] message
@@ -249,7 +249,7 @@ def run (opts : Session.Config) (args : List String) : IO Unit := do
 
 /-- Program entrypoint. -/
 def main (args : List String) : IO UInt32 := do
-  if CLI.hasHelp args then
+  if CLI.isHelpRequested args then
     IO.println usage
     return 0
   Run.runFloatCommand exeName args "TorchLean GPT cached-decoder check" run (defaultSeed := 1337)

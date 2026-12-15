@@ -87,14 +87,14 @@ def attendPacked {sources : Nat} (hModel : 0 < modelDim)
     (values : Tensor α [sources, modelDim]) :
     Tensor α [modelDim] :=
   let unitScale := Tensor.ones [modelDim]
-  let normalized := Tensor.dim fun row =>
+  let normalized := Tensor.stackLeading fun row =>
     RMSNorm.scalePositive hModel (Tensor.unstack values row) unitScale
   let transposed := normalized.permute (Shape.adjacentSwap [sources, modelDim] 0) [modelDim, sources]
-  let scores := Tensor.vecmat query transposed
+  let scores := Tensor.matmul query transposed
   let kernels := Tensor.exp scores
   let denominator := Tensor.sum kernels
   let weights := Tensor.map (fun weight => weight / denominator) kernels
-  Tensor.vecmat weights values
+  Tensor.matmul weights values
 
 /-- State retained by Block AttnRes while traversing layers. -/
 structure BlockState (α : Type) [Storage α] (modelDim : Nat) where

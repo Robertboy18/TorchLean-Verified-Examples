@@ -122,7 +122,7 @@ For the first pair, three quarters of zero plus one quarter of eight gives two, 
 pair stays at four, and the last gives six. If you want a different weight you change the
 number, and there's no need for a new function named after a particular coefficient.
 
-Both inputs have shape `[3]`, and the type of `.zip` requires the shapes to agree, so it can't
+Both inputs have shape `[3]`, and the type of `.zipWith` requires the shapes to agree, so it can't
 truncate one input to the other's length or pick a broadcasting we didn't ask for.
 That shared shape carries over to the result, and a tensor of another rank can use the same scalar blend.
 
@@ -665,7 +665,7 @@ the same type).
 </figure>
 
 `Program.eval_eq_reference` identifies the checked evaluator with the source calculation,
-and `Program.lower_correct` carries that result into the structured loop representation
+and `Program.eval_targetLower_eq_reference` carries that result into the structured loop representation
 (their types appear with the row-sum example above). As for the native FP32/FP64 emitted-source
 theorem, it has explicit arithmetic and input-buffer contracts and doesn't verify NVRTC or the GPU.
 Configured-format CUDA arithmetic is checked against FloatLib in runtime tests, and it
@@ -745,12 +745,12 @@ both endpoints, and its loss penalizes the equation residual at interior points 
 boundary values. It never gets training samples of the known solution $1-x^2$.
 
 An input direction has the same shape as an input tensor. Stack that direction twice and
-`autograd.model.derivative` gives a second directional derivative, while two different
+`autograd.Model.derivative` gives a second directional derivative, while two different
 directions give a mixed derivative. So the order is the length of that leading axis,
 and there's no separate function named after every derivative order.
 
 Training on the residual also needs a parameter derivative. Since the second input derivative
-still depends on the network's weights, `autograd.model.derivativeVjp` pulls an output
+still depends on the network's weights, `autograd.Model.derivativeBackward` pulls an output
 cotangent (the supplied output sensitivities) through that calculation to the state.
 Under the hood it nests dual scalars
 around the existing model evaluator and reverse pass, which means we aren't approximating $u''$ by
@@ -782,7 +782,7 @@ surrogate? That depends on the equation, the boundary conditions and the error n
 
 Earlier, the binary128 square only followed one value, while typed training keeps the selected
 scalar in the samples, model state, predictions, gradients and losses.
-`trainer.openTyped` opens that CPU session, and its checkpoint encoding preserves the
+`trainer.open (scalar := .cpu α)` opens that CPU session, and its checkpoint encoding preserves the
 scalar words through saving and loading. There's more on these operations and the conversion
 boundaries in the
 [precision API](https://github.com/lean-dojo/TorchLean/blob/main/TorchLean/NN/Trainer/Session.lean).

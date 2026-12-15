@@ -43,11 +43,11 @@ def term {Γ : List Shape} (sources modelDim : Nat)
     (values : Term Γ [sources, modelDim]) :
     Term Γ [modelDim] :=
   let kernels : Term Γ [sources] := ⟨fun env =>
-    let normalized : Tensor _ [sources, modelDim] := Tensor.dim fun row =>
+    let normalized : Tensor _ [sources, modelDim] := Tensor.stackLeading fun row =>
       RMSNorm.scalePositive hModel (Tensor.unstack (values.eval env) row) (Tensor.ones [modelDim])
     let transposed := normalized.permute (Shape.adjacentSwap [sources, modelDim] 0)
       [modelDim, sources]
-    Tensor.exp (Tensor.vecmat (query.eval env) transposed)⟩
+    Tensor.exp (Tensor.matmul (query.eval env) transposed)⟩
   Term.let1 kernels <|
     let boundKernels : Term (Γ ++ [[sources]]) [sources] := Term.var (Var.last Γ)
     let boundValues := Term.weakenRight (t := [sources]) values
@@ -55,7 +55,7 @@ def term {Γ : List Shape} (sources modelDim : Nat)
       let kernels := boundKernels.eval env
       let denominator := Tensor.sum kernels
       let weights := Tensor.map (fun weight => weight / denominator) kernels
-      Tensor.vecmat weights (boundValues.eval env)⟩
+      Tensor.matmul weights (boundValues.eval env)⟩
 
 /-- Evaluating the term gives the packed AttnRes semantics `attendPacked`. -/
 theorem eval_term {Γ : List Shape} (env : TorchLean.TensorPack ℝ Γ)
@@ -66,7 +66,7 @@ theorem eval_term {Γ : List Shape} (env : TorchLean.TensorPack ℝ Γ)
       KimiK3.AttnRes.attendPacked hModel (Term.eval env query) (Term.eval env values) := by
   unfold term
   rw [Term.eval_let1]
-  change Tensor.vecmat (Tensor.map (fun weight => weight / Tensor.sum _) _) _ = _
+  change Tensor.matmul (Tensor.map (fun weight => weight / Tensor.sum _) _) _ = _
   simp only [Term.eval_var_last_append, Term.eval_weakenRight]
   rfl
 

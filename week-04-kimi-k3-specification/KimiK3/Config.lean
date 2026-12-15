@@ -312,8 +312,8 @@ def layerNumbers (cfg : TextConfig) (kind : AttentionKind) : Array Nat :=
 /-- Require a natural-number field to equal the architecture value used by the specification. -/
 def expectNatFieldEq (json : Json) (context field : String) (expected : Nat) :
     Except String Unit := do
-  let value ← TorchLean.Json.expectNat s!"{context}.{field}"
-    (← fieldValue context field json)
+  let value ← TorchLean.Json.nat s!"{context}.{field}"
+    (← fieldValue context field json) { decimalPlaces := false, digitString := true }
   unless value = expected do
     throw s!"{context}.{field}: expected {expected}, found {value}"
 
@@ -352,7 +352,8 @@ def expectNatArrayFieldEq (json : Json) (context field : String)
   let fieldContext := s!"{context}.{field}"
   let entries ← TorchLean.Json.array fieldContext
     (← fieldValue context field json)
-  let value ← entries.mapM (TorchLean.Json.expectNat fieldContext)
+  let value ← entries.mapM
+    (TorchLean.Json.nat fieldContext (policy := { decimalPlaces := false, digitString := true }))
   unless value = expected do
     throw s!"{context}.{field}: expected {repr expected}, found {repr value}"
 

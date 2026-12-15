@@ -43,9 +43,9 @@ variable {inputDim hiddenDim outputDim : Nat}
 /-- Evaluate one SiTU-GLU expert. -/
 def forward (expert : Expert α inputDim hiddenDim outputDim) (gateCap upCap : α)
     (x : Tensor α [inputDim]) : Tensor α [outputDim] :=
-  let gate := Tensor.vecmat x expert.gateWeight
-  let up := Tensor.vecmat x expert.upWeight
-  Tensor.vecmat (SiTU.vector gateCap upCap gate up) expert.downWeight
+  let gate := Tensor.matmul x expert.gateWeight
+  let up := Tensor.matmul x expert.upWeight
+  Tensor.matmul (SiTU.vector gateCap upCap gate up) expert.downWeight
 
 end Expert
 
@@ -113,8 +113,8 @@ theorem gateProjection_error_le
         6 * scaleValue (scales.gate output inputBlock))
     (input : Tensor ℝ [inputBlocks * 32])
     (output : Fin (hiddenBlocks * 32)) :
-    |Tensor.getScalar (Tensor.vecmat input (quantize scales expert).decode.gateWeight) output -
-        Tensor.getScalar (Tensor.vecmat input expert.gateWeight) output| ≤
+    |Tensor.getScalar (Tensor.matmul input (quantize scales expert).decode.gateWeight) output -
+        Tensor.getScalar (Tensor.matmul input expert.gateWeight) output| ≤
       ∑ index : Fin (inputBlocks * 32),
         |Tensor.getScalar input index| *
           scaleValue (scales.gate output (finProdFinEquiv.symm index).1) := by
@@ -130,8 +130,8 @@ theorem upProjection_error_le
         6 * scaleValue (scales.up output inputBlock))
     (input : Tensor ℝ [inputBlocks * 32])
     (output : Fin (hiddenBlocks * 32)) :
-    |Tensor.getScalar (Tensor.vecmat input (quantize scales expert).decode.upWeight) output -
-        Tensor.getScalar (Tensor.vecmat input expert.upWeight) output| ≤
+    |Tensor.getScalar (Tensor.matmul input (quantize scales expert).decode.upWeight) output -
+        Tensor.getScalar (Tensor.matmul input expert.upWeight) output| ≤
       ∑ index : Fin (inputBlocks * 32),
         |Tensor.getScalar input index| *
           scaleValue (scales.up output (finProdFinEquiv.symm index).1) := by
@@ -148,8 +148,8 @@ theorem downProjection_error_le
         6 * scaleValue (scales.down output hiddenBlock))
     (hidden : Tensor ℝ [hiddenBlocks * 32])
     (output : Fin outputDim) :
-    |Tensor.getScalar (Tensor.vecmat hidden (quantize scales expert).decode.downWeight) output -
-        Tensor.getScalar (Tensor.vecmat hidden expert.downWeight) output| ≤
+    |Tensor.getScalar (Tensor.matmul hidden (quantize scales expert).decode.downWeight) output -
+        Tensor.getScalar (Tensor.matmul hidden expert.downWeight) output| ≤
       ∑ index : Fin (hiddenBlocks * 32),
         |Tensor.getScalar hidden index| *
           scaleValue (scales.down output (finProdFinEquiv.symm index).1) := by
@@ -167,8 +167,8 @@ noncomputable def hiddenActivation {format : FP8Format}
     (input : MXFP8Encoding format inputBlocks sourceInput) :
     Tensor ℝ [hiddenBlocks * 32] :=
   let packed := quantize scales expert
-  let gate := Tensor.vecmat input.decode packed.decode.gateWeight
-  let up := Tensor.vecmat input.decode packed.decode.upWeight
+  let gate := Tensor.matmul input.decode packed.decode.gateWeight
+  let up := Tensor.matmul input.decode packed.decode.upWeight
   SiTU.vector gateCap upCap gate up
 
 -- Keep this activation folded inside certificate types (callers are unaffected).
@@ -202,7 +202,7 @@ noncomputable def output {format : FP8Format}
     {sourceInput : Tensor ℝ [inputBlocks * 32]}
     (execution : Execution format scales expert gateCap upCap sourceInput) :
     Tensor ℝ [outputDim] :=
-  Tensor.vecmat execution.hidden.decode (quantize scales expert).decode.downWeight
+  Tensor.matmul execution.hidden.decode (quantize scales expert).decode.downWeight
 
 /-- Coordinatewise error of the final MXFP8-by-MXFP4 multiplication against the real down
 projection of the unencoded hidden activation. -/
@@ -217,7 +217,7 @@ theorem output_error_le {format : FP8Format}
     (execution : Execution format scales expert gateCap upCap sourceInput)
     (coordinate : Fin outputDim) :
     |Tensor.getScalar execution.output coordinate -
-        Tensor.getScalar (Tensor.vecmat
+        Tensor.getScalar (Tensor.matmul
           (hiddenActivation scales expert gateCap upCap execution.input)
           expert.downWeight) coordinate| ≤
       ∑ index : Fin (hiddenBlocks * 32),

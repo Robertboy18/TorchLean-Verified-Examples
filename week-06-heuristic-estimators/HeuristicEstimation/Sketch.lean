@@ -28,7 +28,7 @@ open scoped BigOperators
 /-- Weighted second-moment matrix of the downstream observation vectors. -/
 def gram {α : Type} [Storage α] [CommSemiring α] {contexts d : Nat}
     (weights : Tensor α [contexts]) (tails : Tensor α [contexts, d]) : Tensor α [d, d] :=
-  Tensor.matrix fun i j => ∑ c : Fin contexts,
+  Tensor.ofCoordFn fun (i, j, _) => ∑ c : Fin contexts,
     weights.getScalar c * tails[(c, i)] * tails[(c, j)]
 
 /-- Weighted squared error of a residual, measured through the downstream observations. -/
@@ -49,7 +49,7 @@ theorem gram_entry {α : Type} [Storage α] [CommSemiring α] {contexts d : Nat}
     (weights : Tensor α [contexts]) (tails : Tensor α [contexts, d]) (i j : Fin d) :
     (gram weights tails)[(i, j)] = ∑ c : Fin contexts,
       weights.getScalar c * tails[(c, i)] * tails[(c, j)] := by
-  exact matrix_entry _ i j
+  exact ofCoordFn_entry _ i j
 
 /-- Downstream error equals the Gram matrix's quadratic form at the residual. -/
 theorem error_eq_quadratic {α : Type} [Storage α] [CommSemiring α] {contexts d : Nat}
@@ -101,7 +101,7 @@ def residual {α : Type} [Storage α] [Zero α] {d : Nat}
 Its quadratic form measures what a coordinate sketch leaves out (`quadratic_restrict`). -/
 def restrict {α : Type} [Storage α] [Zero α] {d : Nat}
     (keep : Tensor Bool [d]) (matrix : Tensor α [d, d]) : Tensor α [d, d] :=
-  Tensor.matrix fun i j =>
+  Tensor.ofCoordFn fun (i, j, _) =>
     if keep.getScalar i || keep.getScalar j then 0 else matrix[(i, j)]
 
 /-- Zeroing retained coordinates in the matrix is equivalent to zeroing them in the vector. -/
@@ -112,7 +112,7 @@ theorem quadratic_restrict {α : Type} [Storage α] [CommSemiring α] {d : Nat}
   intro i _
   apply Finset.sum_congr rfl
   intro j _
-  simp only [restrict, matrix_entry, residual, Tensor.getScalar_ofFn]
+  simp only [restrict, ofCoordFn_entry, residual, Tensor.getScalar_ofFn]
   cases keep.getScalar i <;> cases keep.getScalar j <;> simp
 
 /-- Retaining more coordinates never increases residual energy. That controls the certified
@@ -202,13 +202,13 @@ real residual, rational or not. -/
 theorem check_sound_real {d : Nat} (matrix : Tensor Rat [d, d]) (bound : Rat)
     (hsym : ∀ i j : Fin d, matrix[(i, j)] = matrix[(j, i)])
     (hcheck : check matrix bound = true) (residual : Tensor ℝ [d]) :
-    quadratic (Tensor.matrix fun i j => ((matrix[(i, j)] : Rat) : ℝ)) residual ≤
+    quadratic (Tensor.ofCoordFn fun (i, j, _) => ((matrix[(i, j)] : Rat) : ℝ)) residual ≤
       (bound : ℝ) * energy residual := by
   apply quadratic_le
   · intro i j
-    simp only [matrix_entry, hsym i j]
+    simp only [ofCoordFn_entry, hsym i j]
   · intro i
-    simp only [matrix_entry]
+    simp only [ofCoordFn_entry]
     exact_mod_cast ((check_iff matrix bound).mp hcheck i)
 
 /-- A passing check on the Gram matrix bounds downstream error at every residual. Weights need
@@ -236,7 +236,7 @@ theorem masked_error_le_of_check {contexts d : Nat} (weights : Tensor Rat [conte
   rw [error_eq_quadratic, ← hid, ← quadratic_restrict, hid]
   apply check_sound _ bound _ hcheck
   intro i j
-  simp only [restrict, matrix_entry]
+  simp only [restrict, ofCoordFn_entry]
   rw [Bool.or_comm, gram_symmetric weights tails i j]
 
 end HeuristicEstimation.Sketch

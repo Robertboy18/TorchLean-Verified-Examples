@@ -82,18 +82,18 @@ def attend
     (head : Fin heads)
     (queryLatent : Tensor α [queryLatentDim])
     (cache : Cache α kvLatentDim sharedKeyDim) : Tensor α [valueDim] :=
-  let queryContent := Tensor.vecmat queryLatent (Tensor.unstack layer.queryContentUp head)
-  let queryShared := Tensor.vecmat queryLatent (Tensor.unstack layer.querySharedUp head)
+  let queryContent := Tensor.matmul queryLatent (Tensor.unstack layer.queryContentUp head)
+  let queryShared := Tensor.matmul queryLatent (Tensor.unstack layer.querySharedUp head)
   let score := fun entry =>
     MathFunctions.exp ((Tensor.dot queryContent
-      (Tensor.vecmat entry.latent (Tensor.unstack layer.keyUp head)) +
+      (Tensor.matmul entry.latent (Tensor.unstack layer.keyUp head)) +
       Tensor.dot queryShared entry.sharedKey) /
       MathFunctions.sqrt (contentKeyDim + sharedKeyDim : α))
   let denominator := cache.foldl (fun total entry => total + score entry) 0
   cache.foldl (fun output entry =>
     let weight := score entry / denominator
     output + Tensor.map (fun value => weight * value)
-      (Tensor.vecmat entry.latent (Tensor.unstack layer.valueUp head)))
+      (Tensor.matmul entry.latent (Tensor.unstack layer.valueUp head)))
     (Tensor.zeros [valueDim])
 
 /-- One complete Gated MLA step at a fixed context length.
@@ -111,18 +111,18 @@ def stepFixed (pastTokens : Nat)
     Tensor α [pastTokens + 1, kvLatentDim] ×
       Tensor α [pastTokens + 1, sharedKeyDim] ×
       Tensor α [modelDim] :=
-  let queryProjected := Tensor.vecmat x layer.queryDown
+  let queryProjected := Tensor.matmul x layer.queryDown
   let queryLatent := RMSNorm.scale queryProjected layer.queryNormScale
-  let kvProjected := Tensor.vecmat x layer.kvDown
+  let kvProjected := Tensor.matmul x layer.kvDown
   let currentKV := RMSNorm.scale kvProjected layer.kvNormScale
-  let currentShared := Tensor.vecmat x layer.sharedKeyDown
+  let currentShared := Tensor.matmul x layer.sharedKeyDown
   let currentKVRow : Tensor α [1, kvLatentDim] :=
     Tensor.reshape currentKV _ (by simp [Shape.size])
   let currentSharedRow : Tensor α [1, sharedKeyDim] :=
     Tensor.reshape currentShared _ (by simp [Shape.size])
   let latentCache := Tensor.concat pastLatentCache currentKVRow
   let sharedKeyCache := Tensor.concat pastSharedKeyCache currentSharedRow
-  let queryRow : Tensor α [1, queryLatentDim] := Tensor.dim fun _ => queryLatent
+  let queryRow : Tensor α [1, queryLatentDim] := Tensor.stackLeading fun _ => queryLatent
   let queryBatch := Tensor.repeatLeading heads queryRow
   let latentBatch := Tensor.repeatLeading heads latentCache
   let sharedBatch := Tensor.repeatLeading heads sharedKeyCache
@@ -148,7 +148,7 @@ def stepFixed (pastTokens : Nat)
     Tensor.reshape headOutput3 _ (by simp [Shape.size])
   let gateMatrix : Tensor α [modelDim, heads * valueDim] :=
     Tensor.reshape layer.gateWeight _ (by simp [Shape.size])
-  let gateFlat := Tensor.vecmat x gateMatrix
+  let gateFlat := Tensor.matmul x gateMatrix
   let gate : Tensor α [heads, valueDim] :=
     Tensor.sigmoid (Tensor.reshape gateFlat _ (by simp [Shape.size]))
   let gatedHeads := Tensor.zipWith (· * ·) gate headOutput
@@ -156,7 +156,7 @@ def stepFixed (pastTokens : Nat)
     Tensor.reshape gatedHeads _ (by simp [Shape.size])
   let outputMatrix : Tensor α [heads * valueDim, modelDim] :=
     Tensor.reshape layer.outputWeight _ (by simp [Shape.size, Nat.mul_assoc])
-  (latentCache, sharedKeyCache, Tensor.vecmat gatedFlat outputMatrix)
+  (latentCache, sharedKeyCache, Tensor.matmul gatedFlat outputMatrix)
 
 /-- One causal MLA token step, which appends the current entry before evaluating attention. -/
 def step
@@ -164,16 +164,16 @@ def step
       GatedMLA α modelDim heads queryLatentDim kvLatentDim contentKeyDim sharedKeyDim valueDim)
     (cache : Cache α kvLatentDim sharedKeyDim) (x : Tensor α [modelDim]) :
     Cache α kvLatentDim sharedKeyDim × Tensor α [modelDim] :=
-  let queryLatent := RMSNorm.scale (Tensor.vecmat x layer.queryDown) layer.queryNormScale
-  let currentKV := RMSNorm.scale (Tensor.vecmat x layer.kvDown) layer.kvNormScale
+  let queryLatent := RMSNorm.scale (Tensor.matmul x layer.queryDown) layer.queryNormScale
+  let currentKV := RMSNorm.scale (Tensor.matmul x layer.kvDown) layer.kvNormScale
   let current : Entry α kvLatentDim sharedKeyDim :=
-    { latent := currentKV, sharedKey := Tensor.vecmat x layer.sharedKeyDown }
+    { latent := currentKV, sharedKey := Tensor.matmul x layer.sharedKeyDown }
   let cache' := cache ++ [current]
   let headOutput := fun h => layer.attend h queryLatent cache'
   let gate := fun h channel => Context.sigmoid <|
     (List.finRange modelDim).foldl (fun total input =>
       total + Tensor.getScalar x input * Tensor.get2 (Tensor.unstack layer.gateWeight input) h channel) 0
-  let output := Tensor.dim (fun feature => Tensor.scalar <|
+  let output := Tensor.stackLeading (fun feature => Tensor.scalar <|
     (List.finRange heads).foldl (fun acrossHeads h =>
       (List.finRange valueDim).foldl (fun total channel =>
         total + gate h channel * Tensor.getScalar (headOutput h) channel *

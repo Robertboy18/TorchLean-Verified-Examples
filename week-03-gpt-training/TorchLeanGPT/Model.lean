@@ -5,6 +5,7 @@ Released under the MIT license.
 
 module
 
+public import TorchLean.NN.Autograd.Model
 public import TorchLean.NN.Models.CausalTransformer.LanguageModel
 
 /-!
@@ -119,7 +120,8 @@ def normalizationEpsilon (usesCuda : Bool) : Rat :=
   if usesCuda then 1e-6 else 1e-5
 
 /--
-Build the tied-weight language model from TorchLean's `nn.CausalTransformer.tied`.
+Build the tied-weight language model from TorchLean's `nn.CausalTransformer.indexed` with
+`tieWordEmbeddings := true`.
 
 One model owns token lookup, the Transformer body, and the vocabulary projection, and its builder
 initializes the embedding table and body from one seed stream. Training and every generator call
@@ -130,25 +132,39 @@ def buildModel (cfg : nn.CausalTransformer.Config) (batch : Nat)
     (runtime : Session.Config) :
     nn.Builder (nn.IndexedModel (cfg.tokenShape [batch]) (cfg.vocabularyShape [batch])
       (Fin cfg.vocabularySize)) := do
-  let model ← nn.CausalTransformer.tied cfg [batch]
-  pure <| nn.IndexedModel.create model.stateShapes model.initialState
-    (fun mode {α} _ _ {m} _ operations =>
-      letI : Ops m α :=
-        { operations with
-          apply := fun op _supported args =>
-            match op with
-            | .layerNorm hRows hWidth hLead hShape =>
-              let epsilon := operations.dataConst
-                (Tensor.scalar (Rat.cast (normalizationEpsilon runtime.usesCUDA) : α))
-              operations.apply (.layerNorm hRows hWidth hLead hShape)
-                (args.1, args.2.1, args.2.2.1, .data epsilon, ())
-            | op => operations.apply op args }
-      nn.IndexedModel.program model mode (α := α) (m := m))
-    (kind := model.kind)
-    (initializationPlan := nn.IndexedModel.initializationPlan model)
-    (trainableMask := model.requiresGrad)
-    (validateModel := model.validate)
-    (validateInput := nn.IndexedModel.validateInput model)
+  let model ← nn.CausalTransformer.indexed cfg [batch] (tieWordEmbeddings := true)
+  pure
+    { model with
+      forward := fun mode {α} _ _ {m} _ operations =>
+        letI : Ops m α :=
+          { operations with
+            applyAll := fun op _supported args =>
+              match op with
+              | .layerNorm hLead hNormalized hShape =>
+                let epsilon := operations.dataConst
+                  (Tensor.scalar (Rat.cast (normalizationEpsilon runtime.isCUDA) : α))
+                operations.applyAll (.layerNorm hLead hNormalized hShape)
+                  (args.1, args.2.1, args.2.2.1, .data epsilon, ())
+              | op => operations.applyAll op args }
+        model.forward mode (α := α) (m := m) }
+
+/--
+Next-token cross entropy, averaged over every position of every sequence.
+
+Tokens and targets are bounded token tensors of shape `[batch, context]`. The objective is
+TorchLean's `autograd.Model.Loss.crossEntropy` against next-token labels, the loss that
+`Trainer.create` uses with `target := .labels (cfg.tokenShape [batch]) [] cfg.vocabularySize`.
+-/
+def nextTokenObjective
+    (cfg : nn.CausalTransformer.Config) {batch : Nat}
+    (model : nn.IndexedModel (cfg.tokenShape [batch]) (cfg.vocabularyShape [batch])
+      (Fin cfg.vocabularySize))
+    (mode : nn.Mode := .train) :
+    ObjectiveDef (Fin cfg.vocabularySize)
+      model.stateShapes [] [cfg.tokenShape [batch], cfg.tokenShape [batch]] :=
+  (autograd.Model.Loss.crossEntropy (τ := cfg.vocabularyShape [batch])
+    (target := .labels (cfg.tokenShape [batch]) [] cfg.vocabularySize)
+    (cfg.tokenShape [batch]).rank).toObjectiveDef model mode
 
 /--
 Next-token cross entropy with one weight per prediction row.
@@ -166,12 +182,11 @@ def weightedObjective
     (mode : nn.Mode := .train) :
     ObjectiveDef (Fin cfg.vocabularySize)
       model.stateShapes [cfg.tokenShape [batch]] [cfg.tokenShape [batch], cfg.tokenShape [batch]] :=
-  { initState := model.initialState
-    runtimeInit := nn.IndexedModel.initializationPlan model
-    requiresGrad := model.requiresGrad
+  { init := model.init
+    roles := model.roles
     validate := model.validate
     validateDataInputs := fun
-      | .cons tokens (.cons _targets .nil) => nn.IndexedModel.validateInput model tokens
+      | .cons tokens (.cons _targets .nil) => model.validateInput (.cons tokens .nil)
     loss := fun {α} => by
       intro _ _
       exact fun {m} _ _ =>
@@ -201,9 +216,9 @@ def weightedObjective
                 simp [Shape.rank, nn.CausalTransformer.Config.tokenShape,
                   nn.CausalTransformer.Config.vocabularyShape]⟩
             let logProbs ← Ops.apply (m := m) (α := α) (.logSoftmax axis) (logits, ())
-            let losses ← Loss.nllUnreduced (m := m) (α := α)
+            let losses ← Loss.nll (m := m) (α := α)
               (leading := cfg.tokenShape [batch]) (trailing := [])
-              (classes := cfg.vocabularySize) axis.val rfl logProbs targets
+              (classes := cfg.vocabularySize) axis.val rfl logProbs targets (reduction := none)
             let weighted ← Ops.apply (m := m) (α := α) (.mul (s := cfg.tokenShape [batch]))
               (losses, rowWeights, ())
             Loss.reduce (m := m) (α := α) (s := cfg.tokenShape [batch]) weighted .sum :

@@ -1,6 +1,6 @@
 # So, how fast is numerical computation in Lean?
 
-A new FloatLib release is out! For anyone who hasn't been following these posts, [FloatLib](https://github.com/lean-dojo/FloatLib) is our library for floating-point arithmetic and verified numerical computation in Lean. It started out as something we needed for TorchLean, but at this point we're using it for quite a few things that have little to do with neural networks (computer algebra, numerical analysis, PDEs, etc.). I've been meaning to see how FloatLib performs on benchmarks that weren't written by us. There is something mildly unsatisfying about developing a numerical tactic and then evaluating it on examples that you chose yourself. So this week I collected eleven existing benchmarks, mostly from numerical analysis, SMT solving, control theory and NN verification, and ran FloatLib on them.
+A new FloatLib release is out!\* For anyone who hasn't been following these posts, [FloatLib](https://github.com/lean-dojo/FloatLib) is our library for floating-point arithmetic and verified numerical computation in Lean. It started out as something we needed for TorchLean, but at this point we're using it for quite a few things that have little to do with neural networks (computer algebra, numerical analysis, PDEs, etc.). I've been meaning to see how FloatLib performs on benchmarks that weren't written by us. There is something mildly unsatisfying about developing a numerical tactic and then evaluating it on examples that you chose yourself. So this week I collected eleven existing benchmarks, mostly from numerical analysis, SMT solving, control theory and NN verification, and ran FloatLib on them.
 
 tl;dr: some pretty good results, some rather embarrassing ones, and a few things that I didn't quite expect. In particular, 281 of LLM2Cert's 291 proof obligations go through with a single `by interval`, all 39,994 floating-point conformance tests in SMT-LIB's Wintersteiger family are proved, and computing with 4,096-bit floats inside Lean's kernel is surprisingly cheap.
 
@@ -242,7 +242,7 @@ To regenerate, e.g., the LLM2Cert figure:
 python3 llm2cert/scripts/plot.py
 ```
 
-Most runs are from Nov. 20–21, 2026, on a shared 96-thread Xeon. The Coq numbers are from a recorded Nov. 15 run, and some comparisons use the published results of other tools. There are detailed notes on the setup and limitations in the individual benchmark directories. The translations are tested scripts, and the LeanCert experiments use my port to Lean 4.36. [THIRD_PARTY.md](THIRD_PARTY.md) contains the benchmark sources and licenses.
+\* All the numbers in this post were run on FloatLib 4.1.0. Most runs are from Nov. 20–21, 2026, on a shared 96-thread Xeon. The Coq numbers are from a recorded Nov. 15 run, and some comparisons use the published results of other tools. There are detailed notes on the setup and limitations in the individual benchmark directories. The translations are tested scripts, and the LeanCert experiments use my port to Lean 4.36. [THIRD_PARTY.md](THIRD_PARTY.md) contains the benchmark sources and licenses.
 
 If anyone has other numerical benchmarks that would be particularly painful for us, please send them over!
 

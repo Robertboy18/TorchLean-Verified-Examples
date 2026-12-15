@@ -40,7 +40,7 @@ private def calibration (index : Nat) : Bool :=
   ((index / 2) % 4 + (index / 8) % 4 + (index / 32) % 4) % 2 == 0
 
 private def asTensor (hidden : HiddenSeq) : Tensor Float [seqLen, dModel] :=
-  Tensor.matrix fun i j => vecGetD (hidden.getD i.val #[]) j.val
+  Tensor.ofCoordFn fun (i, j, _) => vecGetD (hidden.getD i.val #[]) j.val
 
 /-- The original affine projections and normalization, without changing their arithmetic. -/
 private def projections (weights : LayerWeights) (hidden : HiddenSeq) :
@@ -63,15 +63,15 @@ private def attend (kept : Array (Fin dModel))
     Tensor.ofFn fun i =>
       queries[((⟨position % seqLen, Nat.mod_lt _ (by decide)⟩ : Fin seqLen), kept[i])]
   let bank : Tensor Float [count, kept.size] :=
-    Tensor.matrix fun i j => keys[((⟨i.val, Nat.lt_of_lt_of_le i.isLt (Nat.min_le_right _ _)⟩ :
+    Tensor.ofCoordFn fun (i, j, _) => keys[((⟨i.val, Nat.lt_of_lt_of_le i.isLt (Nat.min_le_right _ _)⟩ :
       Fin seqLen), kept[j])]
   let scores := Tensor.map (fun value => value / Float.sqrt (Float.ofNat dModel))
-    (Tensor.matvec bank query)
+    (Tensor.matmul bank query)
   let probabilities := sparsemaxFloat (Tensor.to scores (Array Float))
   let weights : Tensor Float [count] := Tensor.ofFn fun i => vecGetD probabilities i.val
-  let valueBank : Tensor Float [count, dModel] := Tensor.matrix fun i j =>
+  let valueBank : Tensor Float [count, dModel] := Tensor.ofCoordFn fun (i, j, _) =>
     values[((⟨i.val, Nat.lt_of_lt_of_le i.isLt (Nat.min_le_right _ _)⟩ : Fin seqLen), j)]
-  Tensor.to (Tensor.vecmat weights valueBank) (Array Float)
+  Tensor.to (Tensor.matmul weights valueBank) (Array Float)
 
 /-- Reuse the first block's residual and MLP calculations after replacing its score contraction. -/
 private def firstBlock (kept : Array (Fin dModel)) (hidden : HiddenSeq) : HiddenSeq :=
@@ -101,7 +101,7 @@ private def forward (kept : Array (Fin dModel)) (index : Nat) : Tensor Float [vo
 private def fit (indices : Array Nat) : Tensor Float [dModel, dModel] :=
   let projected := indices.map fun index => projections layer0 (embedPrompt (expectedInput index))
   let count := indices.size * seqLen * seqLen
-  let features : Tensor Float [count, dModel] := Tensor.matrix fun row coordinate =>
+  let features : Tensor Float [count, dModel] := Tensor.ofCoordFn fun (row, coordinate, _) =>
     let sample := row.val / (seqLen * seqLen)
     let query := row.val / seqLen % seqLen
     let key := row.val % seqLen
@@ -111,7 +111,8 @@ private def fit (indices : Array Nat) : Tensor Float [dModel, dModel] :=
         keys[((⟨key, Nat.mod_lt _ (by decide)⟩ : Fin seqLen), coordinate)] /
         Float.sqrt (Float.ofNat dModel)
     else 0
-  let transposed : Tensor Float [dModel, count] := Tensor.matrix fun i j => features[(j, i)]
+  let transposed : Tensor Float [dModel, count] :=
+    Tensor.ofCoordFn fun (i, j, _) => features[(j, i)]
   Tensor.matmul transposed features
 
 /-- Greedily reduce the calibration quadratic error; ties keep the smaller coordinate. -/

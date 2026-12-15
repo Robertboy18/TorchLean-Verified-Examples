@@ -60,10 +60,11 @@ private theorem softmax_backward_get2_zero_at_zero_weight
   | succ m =>
     have hrow := Softmax.getScalar_backwardFromWeights
       (weights.unstack i) (dWeights.unstack i) j
-    have hzero : (weights.unstack i).getScalar j = 0 := hWeight
+    have hzero : (weights.unstack i).getScalar j = 0 := by
+      rwa [← Tensor.get2_eq_getScalar_unstack]
     rw [hzero, zero_mul] at hrow
     simpa only [Tensor.get2_eq_getScalar_unstack, Softmax.backwardFromWeights,
-      Tensor.unstack_dim] using hrow
+      Tensor.unstack_stackLeading] using hrow
 
 /--
 Strict-future attention coordinates carry neither forward weight nor backward score gradient.
@@ -77,16 +78,16 @@ theorem causal_attention_blocks_future_forward_and_backward
     (i j : Fin context)
     (future : i.val < j.val) :
     let weights :=
-      Softmax.hardMasked scores (Attention.causalMask context)
+      Softmax.innermost scores (some (Attention.causalMask context))
     Tensor.get2 weights i j = 0 ∧
       Tensor.get2
         (Softmax.backwardFromWeights weights dWeights) i j = 0 := by
   dsimp
   have hForward :=
-    Softmax.hardMasked_causalMask_eq_zero scores i j future
+    Softmax.innermost_causalMask_eq_zero (diagonal := 0) scores i j future
   exact ⟨hForward,
     softmax_backward_get2_zero_at_zero_weight
-      (Softmax.hardMasked scores (Attention.causalMask context))
+      (Softmax.innermost scores (some (Attention.causalMask context)))
       dWeights i j hForward⟩
 
 end TorchLeanGPT

@@ -49,24 +49,12 @@ releases it.
 def parameterBuffer {shape : Shape}
     (parameter : TorchLean.Param Float shape) :
     IO ParameterBuffer := do
-  let deviceValue ←
-    match ← parameter.cudaValue.get with
-    | some value =>
-        if value.s = shape then
-          pure value
-        else
-          throw <| IO.userError <|
-            "cached decoder: parameter CUDA shape mismatch (expected " ++
-              toString shape ++ ", got " ++ toString value.s ++ ")"
-    | none =>
-        let host ← parameter.value.get
-        let uploaded ←
-          TensorTransfer.toSomeBuffer
-            (α := Float) (s := shape) host
-        parameter.cudaValue.set (some uploaded)
-        parameter.hostSynced.set true
-        pure uploaded
-  let actualSize ← Buffer.sizeIO deviceValue.buf
+  let deviceValue ← parameter.getCUDAValue
+  if deviceValue.shape != shape then
+    throw <| IO.userError <|
+      "cached decoder: parameter CUDA shape mismatch (expected " ++
+        toString shape ++ ", got " ++ toString deviceValue.shape ++ ")"
+  let actualSize ← Buffer.sizeIO deviceValue.buffer
   let expectedSize := UInt32.ofNat (Shape.size shape)
   if expectedSize.toNat != Shape.size shape then
     throw <| IO.userError
@@ -74,7 +62,7 @@ def parameterBuffer {shape : Shape}
   if actualSize != expectedSize then
     throw <| IO.userError <|
       "cached decoder: parameter buffer length mismatch for " ++ toString shape
-  pure { shape, buffer := deviceValue.buf }
+  pure { shape, buffer := deviceValue.buffer }
 
 /-- Flatten TorchLean's heterogeneous parameter list without discarding shape metadata. -/
 def collectParameterBuffers :
@@ -314,7 +302,7 @@ def releaseBuffers (buffers : List Buffer) : IO Unit := do
 def Decoder.matmul
     (_decoder : Decoder) (input weight : Buffer)
     (inputWidth outputWidth : UInt32) : Buffer :=
-  Buffer.bmm input weight 1 1 inputWidth outputWidth (transposeB := 1)
+  Buffer.bmm false input weight 1 1 inputWidth outputWidth (transposeB := 1)
 
 /--
 Apply an attention projection stored in `(inputWidth, outputWidth)` order.
@@ -326,12 +314,12 @@ Both attention dimensions equal the model width, so a transposed weight would pa
 check and still change the decoder's predictions.
 -/
 def Decoder.attentionProjection (decoder : Decoder) (input weight : Buffer) : Buffer :=
-  Buffer.bmm input weight 1 1 decoder.widthU32 decoder.widthU32
+  Buffer.bmm false input weight 1 1 decoder.widthU32 decoder.widthU32
 
-/-- Look up a single row from a row-major table. -/
+/-- Look up a single row from a row-major table: the entries `row * columns + j`, `j < columns`. -/
 def gatherRow
     (table : Buffer) (rows columns : UInt32) (row : Nat) : Buffer :=
-  Buffer.gatherRows table rows columns #[row] 1
+  Buffer.gatherOuter table (rows * columns) #[row * columns.toNat] (Array.range columns.toNat)
 
 /-- Reset position and native storage before decoding an unrelated prompt. -/
 def Decoder.reset (decoder : Decoder) : IO Unit := do
@@ -361,8 +349,7 @@ def Decoder.push
     gatherRow decoder.tokenEmbedding decoder.vocabU32 decoder.widthU32 token
   let positionRow :=
     gatherRow decoder.positionEmbedding decoder.contextU32 decoder.widthU32 position
-  let hidden0 := Buffer.add tokenRow positionRow
-  let mut hidden := Buffer.releaseManyThen #[tokenRow, positionRow] hidden0
+  let mut hidden := Buffer.add tokenRow positionRow
 
   for layerIndex in [0:decoder.layers.size] do
     let layer ←
@@ -382,29 +369,22 @@ def Decoder.push
       (← natToUInt32 "cache position" position)
     releaseBuffers [norm1, query, key, value]
 
-    let projected0 :=
+    let projected :=
       decoder.attentionProjection attended layer.outputWeight
-    let projected := Buffer.releaseThen attended projected0
-    let biased0 := Buffer.add projected layer.outputBias
-    let biased := Buffer.releaseThen projected biased0
-    let afterAttention0 := Buffer.add hidden biased
-    let afterAttention := Buffer.releaseManyThen #[hidden, biased] afterAttention0
+    let biased := Buffer.add projected layer.outputBias
+    let afterAttention := Buffer.add hidden biased
 
     let norm2 ← Native.layerNorm afterAttention layer.norm2Gamma layer.norm2Beta
       decoder.widthU32 (Rat.cast (TorchLeanGPT.normalizationEpsilon true) : Float)
     let expanded0 :=
       decoder.matmul norm2 layer.ffnInputWeight decoder.widthU32 decoder.hiddenU32
-    let expanded1 := Buffer.add expanded0 layer.ffnInputBias
-    let expanded := Buffer.releaseThen expanded0 expanded1
+    let expanded := Buffer.add expanded0 layer.ffnInputBias
     let activated ← Native.gelu expanded decoder.hiddenU32
     releaseBuffers [norm2, expanded]
-    let contracted0 :=
+    let contracted :=
       decoder.matmul activated layer.ffnOutputWeight decoder.hiddenU32 decoder.widthU32
-    let contracted := Buffer.releaseThen activated contracted0
-    let shifted0 := Buffer.add contracted layer.ffnOutputBias
-    let shifted := Buffer.releaseThen contracted shifted0
-    let nextHidden0 := Buffer.add afterAttention shifted
-    hidden := Buffer.releaseManyThen #[afterAttention, shifted] nextHidden0
+    let shifted := Buffer.add contracted layer.ffnOutputBias
+    hidden := Buffer.add afterAttention shifted
 
   decoder.nextPosition.set (position + 1)
   if produceLogits then

@@ -133,7 +133,7 @@ theorem updateHead_apply {groups headsPerGroup headDim stateDim : Nat}
       state (valueIndex, stateIndex, PUnit.unit) * retention delta (parameters.logA.getScalar head) +
         (Tensor.unstack input.value head).getScalar valueIndex *
           ((Tensor.unstack input.B (groupIndex hHeadsPerGroup head)).getScalar stateIndex * delta) := by
-  simp [SSM.update, prepareHead, Tensor.scale, Tensor.matrix, Tensor.getScalar_eq_apply]
+  simp [SSM.update, prepareHead, Tensor.scale, Tensor.getScalar_eq_apply]
 
 /-- Update every head's state matrix with its own prepared input, reusing `SSM.update`. -/
 noncomputable def updateHeads {groups headsPerGroup headDim stateDim : Nat}
@@ -142,7 +142,7 @@ noncomputable def updateHeads {groups headsPerGroup headDim stateDim : Nat}
     (input : Token groups headsPerGroup headDim stateDim)
     (state : Tensor ℝ [groups * headsPerGroup, headDim, stateDim]) :
     Tensor ℝ [groups * headsPerGroup, headDim, stateDim] :=
-  Tensor.dim fun head => SSM.update (Tensor.unstack state head)
+  Tensor.stackLeading fun head => SSM.update (Tensor.unstack state head)
     (prepareHead hHeadsPerGroup parameters input head)
 
 /-- One mixer step: update every head, read the new state against C, and add the D skip. -/
@@ -154,8 +154,8 @@ noncomputable def step {groups headsPerGroup headDim stateDim : Nat}
     Tensor ℝ [groups * headsPerGroup, headDim, stateDim] ×
       Tensor ℝ [groups * headsPerGroup, headDim] :=
   let next := updateHeads hHeadsPerGroup parameters input state
-  (next, Tensor.dim fun head =>
-    Tensor.matvec (Tensor.unstack next head)
+  (next, Tensor.stackLeading fun head =>
+    Tensor.matmul (Tensor.unstack next head)
       (Tensor.unstack input.C (groupIndex hHeadsPerGroup head)) +
       Tensor.scale (Tensor.unstack input.value head) (parameters.skip.getScalar head))
 
@@ -178,6 +178,6 @@ theorem updateHeads_within {groups headsPerGroup headDim stateDim : Nat}
     (Tensor.unstack y coordinate.1)
     (prepareHead hHeadsPerGroup parameters input coordinate.1) 1 e (by norm_num)
     (prepareHead_bounded hHeadsPerGroup parameters input coordinate.1) hhead
-  simpa [updateHeads, Tensor.dim, Tensor.dim] using hnext coordinate.2
+  simpa [updateHeads, Tensor.stackLeading, Tensor.stackLeading] using hnext coordinate.2
 
 end Nemotron.Architecture.Mamba2

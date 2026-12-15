@@ -30,7 +30,7 @@ open Tensor
 
 namespace PerHeadMuon
 
-open TorchLean.Muon
+open TorchLean.optim.Muon
 
 /-- One momentum matrix for every attention head. -/
 abbrev HeadMatrices (α : Type) [Storage α] (heads rows columns : Nat) :=
@@ -45,26 +45,25 @@ buffers head by head.
 def split {α : Type} [Storage α] {heads rows columns : Nat}
     (momentum : MatrixTensor α rows (heads * columns)) :
     HeadMatrices α heads rows columns :=
-  fun head => Tensor.matrix fun row column =>
-    get2 momentum row (finProdFinEquiv (head, column))
+  fun head => Tensor.ofCoordFn fun coordinate =>
+    get2 momentum coordinate.1 (finProdFinEquiv (head, coordinate.2.1))
 
 /-- Reassemble per-head matrices into the original projection layout. -/
 def merge {α : Type} [Storage α] {heads rows columns : Nat}
     (blocks : HeadMatrices α heads rows columns) :
     MatrixTensor α rows (heads * columns) :=
-  Tensor.matrix fun row outputColumn =>
-    let headColumn := finProdFinEquiv.symm outputColumn
-    get2 (blocks headColumn.1) row headColumn.2
+  Tensor.ofCoordFn fun coordinate =>
+    let headColumn := finProdFinEquiv.symm coordinate.2.1
+    get2 (blocks headColumn.1) coordinate.1 headColumn.2
 
 /-- Splitting and reassembling a projection momentum matrix preserves every entry. -/
 theorem merge_split {α : Type} [Storage α] {heads rows columns : Nat}
     (momentum : MatrixTensor α rows (heads * columns)) :
     merge (split momentum) = momentum := by
-  apply Tensor.Rep.ext
+  apply Tensor.ext
   rintro ⟨row, column, ⟨⟩⟩
   have h : get2 (merge (split momentum)) row column = get2 momentum row column := by
-    simp only [merge, split, Tensor.matrix, Tensor.get2, Tensor.unstack_dim, Tensor.getScalar_ofFn,
-      Prod.mk.eta, Equiv.apply_symm_apply]
+    simp only [merge, split, Tensor.get2_repOfCoordFn, Prod.mk.eta, Equiv.apply_symm_apply]
   simpa only [Tensor.get2_eq_apply] using h
 
 /-- Reassembling and splitting an indexed head family returns the same family. -/
@@ -72,11 +71,10 @@ theorem split_merge {α : Type} [Storage α] {heads rows columns : Nat}
     (blocks : HeadMatrices α heads rows columns) :
     split (merge blocks) = blocks := by
   funext head
-  apply Tensor.Rep.ext
+  apply Tensor.ext
   rintro ⟨row, column, ⟨⟩⟩
   have h : get2 (split (merge blocks) head) row column = get2 (blocks head) row column := by
-    simp only [merge, split, Tensor.matrix, Tensor.get2, Tensor.unstack_dim, Tensor.getScalar_ofFn,
-      Equiv.symm_apply_apply]
+    simp only [merge, split, Tensor.get2_repOfCoordFn, Equiv.symm_apply_apply]
   simpa only [Tensor.get2_eq_apply] using h
 
 /-- Orthogonalize every output-head block independently and restore the projection layout. -/

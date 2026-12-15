@@ -228,7 +228,7 @@ noncomputable def finishDecoder (hcfg : architecture.WF)
   let retrieved := AttnRes.attendPacked hcfg.hiddenDim_pos
     model.finalQuery sources
   let hidden := RMSNorm.scale retrieved model.finalNormScale
-  let logits := Tensor.vecmat hidden model.vocabularyHead
+  let logits := Tensor.matmul hidden model.vocabularyHead
   TorchLean.Pack.append parts.1 (.cons logits .nil)
 
 /-- Semantics of one autoregressive token step under a supplied route trace. -/
@@ -494,7 +494,8 @@ theorem graph_specFwd_eq_runSpec (hcfg : architecture.WF)
     PrimOp.broadcastVecMat_specFwd, Tensor.broadcast_self]
   rw [runSpec]
   rw [GraphSpec.rmsNormSpec_scalar_eq_scale]
-  simp [finishDecoder, KimiK3.GraphSpec.PrimOp.Internal.vecMatCommonBatchSpec, Tensor.zipEach]
+  simp [finishDecoder, KimiK3.GraphSpec.PrimOp.Internal.vecMatCommonBatchSpec, Tensor.zipEach,
+    Tensor.mapEach]
 
 /-- For a route trace that passes `RoutesAgree`, the token DAG computes K3's automatically routed
 semantics `runSpecAuto`.

@@ -22,6 +22,7 @@ The merger ends before the exact GELU, which is supplied to the projection as a 
 namespace KimiK3.GraphSpec.Vision
 
 open TorchLean TorchLean.Tensor
+open scoped TorchLean.Einops
 
 private def matmulTerm {Γ : List Shape} {m n p : Nat}
     (left : Term Γ [m, n]) (right : Term Γ [n, p]) : Term Γ [m, p] :=
@@ -82,7 +83,7 @@ theorem encoderEpsilon_cast : (Rat.cast encoderEpsilon : ℝ) = MoonViT.encoderN
   let temporal : Term Γ [frames, rows, columns, hiddenDim] :=
     Term.op (ins := [[frames, hiddenDim]])
       ⟨fun input => match input with
-        | .cons rowsAtFrame .nil => Tensor.dim fun frame =>
+        | .cons rowsAtFrame .nil => Tensor.stackLeading fun frame =>
             Tensor.repeatLeading rows (Tensor.repeatLeading columns (rowsAtFrame.unstack frame))⟩
       (.cons frameRows .nil)
   zipTerm (· + ·) (zipTerm (· + ·) projected spatial) temporal
@@ -150,7 +151,7 @@ theorem eval_embedTerm_model {Γ : List Shape} (env : TorchLean.TensorPack ℝ �
       (zipTerm (· * ·) (matmulTerm x rotation) sinTable)
   let splitHeads (x : Term Γ [tokens, width]) : Term Γ [heads, tokens, headDim] :=
     Term.op (ins := [[tokens, width]])
-      ⟨fun | .cons value .nil => MultiHeadAttention.splitHeads value heads headDim rfl⟩
+      ⟨fun | .cons value .nil => MultiheadAttention.splitHeads value heads headDim rfl⟩
       (.cons x .nil)
   let normalized := Term.op (rmsNormRows tokens hiddenDim hHidden encoderEpsilon)
     (.cons input (.cons attentionNorm .nil))
@@ -168,10 +169,10 @@ theorem eval_embedTerm_model {Γ : List Shape} (env : TorchLean.TensorPack ℝ �
         [heads, tokens, headDim], []])
       ⟨fun input => match input with
         | .cons q (.cons k (.cons v (.cons factor .nil))) =>
-            Tensor.attention (batch := [heads]) q k v factor.item⟩
+            Tensor.scaledDotProductAttention (batch := [heads]) q k v factor.item⟩
       (.cons queries (.cons keys (.cons values (.cons scale .nil))))
   let combined : Term Γ [tokens, width] := Term.op (ins := [[heads, tokens, headDim]])
-    ⟨fun | .cons value .nil => MultiHeadAttention.combineHeads value⟩
+    ⟨fun | .cons value .nil => MultiheadAttention.combineHeads value⟩
     (.cons attended .nil)
   let residual := zipTerm (· + ·) input (matmulTerm combined outputWeight)
   let normalizedResidual := Term.op (rmsNormRows tokens hiddenDim hHidden encoderEpsilon)

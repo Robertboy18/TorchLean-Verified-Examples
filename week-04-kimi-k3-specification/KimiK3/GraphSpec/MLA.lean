@@ -72,7 +72,7 @@ def initialLayerParams
     (modelDim heads queryLatentDim kvLatentDim contentKeyDim sharedKeyDim valueDim : Nat) :
     TorchLean.TensorPack Float
       (LayerParams modelDim heads queryLatentDim kvLatentDim contentKeyDim sharedKeyDim valueDim) :=
-  TorchLean.TensorPack.zero
+  TorchLean.TensorPack.fill 0
 
 /-- Package a theorem-level Gated MLA layer in the graph parameter ABI. -/
 def layerParameters {α : Type} [Storage α]
@@ -134,7 +134,7 @@ def stepModel (pastTokens modelDim heads queryLatentDim kvLatentDim contentKeyDi
   let x := Args.get inputTerms (.tail (.tail .head))
   let scoreScale := Args.get inputTerms (.tail (.tail (.tail .head)))
   let vecmat {m n : Nat} (vector : Term Γ [m]) (matrix : Term Γ [m, n]) : Term Γ [n] :=
-    ⟨fun env => Tensor.vecmat (vector.eval env) (matrix.eval env)⟩
+    ⟨fun env => Tensor.matmul (vector.eval env) (matrix.eval env)⟩
   let rmsNorm {n : Nat} (h : 0 < n) (x gamma : Term Γ [n]) : Term Γ [n] :=
     ⟨fun env => RMSNorm.scalePositive h (x.eval env) (gamma.eval env)⟩
   let reshape {source target : Shape} (x : Term Γ source)
@@ -158,7 +158,8 @@ def stepModel (pastTokens modelDim heads queryLatentDim kvLatentDim contentKeyDi
   let currentSharedRow : Term Γ [1, sharedKeyDim] := reshape currentShared (by simp [Shape.size])
   let latentCache := concat pastLatentCache currentKVRow
   let sharedCache := concat pastSharedKeyCache currentSharedRow
-  let queryRow : Term Γ [1, queryLatentDim] := ⟨fun env => Tensor.dim fun _ => queryLatent.eval env⟩
+  let queryRow : Term Γ [1, queryLatentDim] :=
+    ⟨fun env => Tensor.stackLeading fun _ => queryLatent.eval env⟩
   let queryBatch := repeatHead queryRow
   let latentBatch := repeatHead latentCache
   let sharedBatch := repeatHead sharedCache

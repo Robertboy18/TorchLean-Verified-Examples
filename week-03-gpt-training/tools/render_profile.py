@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render Week 3 loss and LeanProfiler summaries as dependency-free SVG."""
+"""Render Week 3 loss and TorchLean profiler summaries as dependency-free SVG."""
 
 from __future__ import annotations
 
@@ -108,13 +108,20 @@ def loss_svg(metrics: dict) -> str:
 
 
 def row_label(row: dict) -> str:
-    key = row.get("key", {})
-    name = key.get("name", "unnamed")
-    phase = key.get("phase")
-    return f"{phase}: {name}" if phase else name
+    if "key" in row:  # summaries recorded before the TorchLean profiler (schema_version 1)
+        key = row["key"]
+        name = key.get("name", "unnamed")
+        phase = key.get("phase")
+        return f"{phase}: {name}" if phase else name
+    name = row.get("name", "unnamed")
+    kind = row.get("kind")
+    return name if kind in (None, "user") else f"{kind}: {name}"
 
 
 def profile_svg(summary: dict, top_n: int) -> str:
+    legacy = summary.get("schema_version") == 1 and "schema" not in summary
+    if not legacy and summary.get("schema") != "torchlean-profiler-summary-1":
+        raise SystemExit("expected a profiler summary (schema torchlean-profiler-summary-1, or a recorded schema_version 1 file)")
     rows = [
         row
         for row in summary.get("rows", [])
@@ -123,14 +130,14 @@ def profile_svg(summary: dict, top_n: int) -> str:
     rows.sort(key=lambda row: row["total_ns"], reverse=True)
     rows = rows[: max(1, top_n)]
     if not rows:
-        raise SystemExit("LeanProfiler summary has no nonzero timing rows")
+        raise SystemExit("the profiler summary has no nonzero timing rows")
     height = max(420, 125 + 42 * len(rows))
     chart_left, chart_right = 390, 950
     max_ns = max(row["total_ns"] for row in rows)
     content = [
-        '<text x="48" y="42" font-size="24" font-weight="700">LeanProfiler phase totals</text>',
+        '<text x="48" y="42" font-size="24" font-weight="700">Profiler span totals</text>',
         '<text class="label muted" x="48" y="68">'
-        "Inclusive host time grouped by recorded span metadata</text>",
+        "Inclusive host time of the largest rows of the summary</text>",
     ]
     for index, row in enumerate(rows):
         y = 105 + 42 * index
@@ -149,17 +156,26 @@ def profile_svg(summary: dict, top_n: int) -> str:
                 f'y="{y + 16}">{milliseconds:.2f} ms</text>',
             ]
         )
-    process = summary.get("process_resources") or {}
-    peak_mb = process.get("peak_resident_set_size_kb", 0) / 1024
-    footer = (
-        f"events={summary.get('event_count', 0)}  "
-        f"threads={summary.get('thread_count', 0)}  "
-        f"peak RSS={peak_mb:.1f} MiB"
-    )
+    if legacy:
+        process = summary.get("process_resources") or {}
+        peak_mb = process.get("peak_resident_set_size_kb", 0) / 1024
+        footer = (
+            f"events={summary.get('event_count', 0)}  "
+            f"threads={summary.get('thread_count', 0)}  "
+            f"peak RSS={peak_mb:.1f} MiB"
+        )
+    else:
+        process = summary.get("process") or {}
+        peak_mb = process.get("peak_rss_kb", 0) / 1024
+        footer = (
+            f"rows={len(summary.get('rows', []))}  "
+            f"steps={len(summary.get('steps', []))}  "
+            f"peak RSS={peak_mb:.1f} MiB"
+        )
     content.append(
         f'<text class="small muted" x="48" y="{height - 28}">{escape(footer)}</text>'
     )
-    return svg_document("\n".join(content), "LeanProfiler phase totals", height)
+    return svg_document("\n".join(content), "Profiler span totals", height)
 
 
 def main() -> None:

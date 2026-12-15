@@ -33,7 +33,7 @@ embeddings, AdamW, linear warmup, cosine decay, and autoregressive sampling.
 I didn't try to reproduce nanoGPT line for line. My reported run used strict FP32 on one GPU and
 trained on FineWeb-Edu (instead of WebText or OpenWebText), and the query, key, and value
 projections in the current TorchLean model are bias-free. Week 3 also adds exact-bit parameter
-files, resumable AdamW checkpoints, run passports, LeanProfiler traces, assistant-token masks, a
+files, resumable AdamW checkpoints, run passports, profiler traces, assistant-token masks, a
 key/value cache, and the Lean proofs described later in this README. What connects it to Karpathy is
 the training recipe and the readable style of the experiment, not identical code or weights.
 
@@ -108,7 +108,7 @@ def buildModel (cfg : nn.CausalTransformer.Config) (batch : Nat)
     (runtime : Session.Config) :
     nn.Builder (nn.IndexedModel (cfg.tokenShape [batch]) (cfg.vocabularyShape [batch])
       (Fin cfg.vocabularySize)) := do
-  let model ← nn.CausalTransformer.tied cfg [batch]
+  let model ← nn.CausalTransformer.indexed cfg [batch] (tieWordEmbeddings := true)
   -- the rest wraps `model` and keeps the LayerNorm epsilon described below
 ```
 
@@ -208,7 +208,7 @@ lake -R -K cuda=true build train_torchlean_gpt
 Then run the quick model:
 
 ```bash
-LEAN_PROFILE=1 lake -R -K cuda=true exe train_torchlean_gpt --device cuda \
+TORCHLEAN_PROFILE=build/profile lake -R -K cuda=true exe train_torchlean_gpt --device cuda \
   --preset quick \
   --steps 200 \
   --batch 4 \
@@ -226,8 +226,8 @@ Along the way it also writes:
 - `training-metrics.json`, with the observed training and validation losses
 - `run-passport.json`, with the model dimensions, data paths, selected backend profile, parameter
   count, learning-rate schedule, and relevant theorem names
-- `build/leanprofiler-trace.json`, a trace you can open in Perfetto
-- `build/leanprofiler-summary.json`, with the aggregated timings
+- `build/profile/trace-0.json`, a trace you can open in Perfetto
+- `build/profile/summary-0.json`, with the aggregated timings
 
 On one A100 the command above took about two minutes from the shell, but the program itself ran for
 only 28 seconds (9.4 of them writing the checkpoint), and one update took about 39 ms
@@ -244,7 +244,7 @@ checks the program, of course, and doesn't train a meaningful model.
 Here's the configuration I measured on one A100:
 
 ```bash
-LEAN_PROFILE=1 LEAN_STACK_SIZE_KB=8388608 lake -R -K cuda=true exe train_torchlean_gpt --device cuda \
+TORCHLEAN_PROFILE=build/profile LEAN_STACK_SIZE_KB=8388608 lake -R -K cuda=true exe train_torchlean_gpt --device cuda \
   --preset gpt2-small \
   --train-bin week-03-gpt-training/data/fineweb-edu-1b/train.bin \
   --val-bin week-03-gpt-training/data/fineweb-edu-1b/val.bin \
@@ -682,7 +682,7 @@ theorem causal_attention_blocks_future_forward_and_backward
     (i j : Fin context)
     (future : i.val < j.val) :
     let weights :=
-      Softmax.hardMasked scores (Attention.causalMask context)
+      Softmax.innermost scores (some (Attention.causalMask context))
     Tensor.get2 weights i j = 0 ∧
       Tensor.get2
         (Softmax.backwardFromWeights weights dWeights) i j = 0
@@ -986,12 +986,12 @@ proposition yet.
 
 ## Plot the loss and profile
 
-Turn the metric and LeanProfiler summaries into two standalone SVGs:
+Turn the metrics and the profiler summary into two standalone SVGs:
 
 ```bash
 python week-03-gpt-training/tools/render_profile.py \
   --metrics week-03-gpt-training/artifacts/training-metrics.json \
-  --summary build/leanprofiler-summary.json \
+  --summary build/profile/summary-0.json \
   --output week-03-gpt-training/artifacts/figures
 ```
 

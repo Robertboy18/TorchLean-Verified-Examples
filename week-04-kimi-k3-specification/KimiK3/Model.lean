@@ -329,7 +329,7 @@ variable {cfg : TextConfig} {decayRank : Nat}
 def embedText {sequenceLength : Nat} (model : LanguageModel α cfg decayRank)
     (tokens : Fin sequenceLength → Fin cfg.vocabSize) :
     Tensor α [sequenceLength, cfg.hiddenDim] :=
-  Tensor.dim fun position => Tensor.unstack model.tokenEmbedding (tokens position)
+  Tensor.stackLeading fun position => Tensor.unstack model.tokenEmbedding (tokens position)
 
 omit [Context α] in
 /-- Text embedding is a row lookup in the shared vocabulary table. -/
@@ -346,7 +346,7 @@ def embedMultimodal {sequenceLength visualTokens : Nat}
     (visual : Tensor α [visualTokens, cfg.hiddenDim])
     (slots : Fin sequenceLength → InputSlot cfg.vocabSize visualTokens) :
     Tensor α [sequenceLength, cfg.hiddenDim] :=
-  Tensor.dim fun position =>
+  Tensor.stackLeading fun position =>
     match slots position with
     | .text token => Tensor.unstack model.tokenEmbedding token
     | .visual token => Tensor.unstack visual token
@@ -430,7 +430,7 @@ noncomputable def forwardHidden {sequenceLength : Nat}
     (model : LanguageModel ℝ cfg decayRank)
     (embeddings : Tensor ℝ [sequenceLength, cfg.hiddenDim]) :
     Tensor ℝ [sequenceLength, cfg.hiddenDim] :=
-  Tensor.dim fun position =>
+  Tensor.stackLeading fun position =>
     let state := model.forwardDepthStates embeddings position
     RMSNorm.scale (state.retrieve model.finalQuery) model.finalNormScale
 
@@ -438,8 +438,8 @@ noncomputable def forwardHidden {sequenceLength : Nat}
 noncomputable def logits {sequenceLength : Nat} (model : LanguageModel ℝ cfg decayRank)
     (embeddings : Tensor ℝ [sequenceLength, cfg.hiddenDim]) :
     Tensor ℝ [sequenceLength, cfg.vocabSize] :=
-  Tensor.dim fun position =>
-    Tensor.vecmat (Tensor.unstack (model.forwardHidden embeddings) position) model.vocabularyHead
+  Tensor.stackLeading fun position =>
+    Tensor.matmul (Tensor.unstack (model.forwardHidden embeddings) position) model.vocabularyHead
 
 end LanguageModel
 

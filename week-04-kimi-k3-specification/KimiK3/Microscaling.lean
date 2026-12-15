@@ -278,7 +278,7 @@ namespace BlockMatrix
 noncomputable def decode {Code : Type} {inputBlocks outputDim : Nat}
     (decodeElement : Code → ℝ) (matrix : BlockMatrix Code inputBlocks outputDim) :
     Tensor ℝ [inputBlocks * 32, outputDim] :=
-  Tensor.matrix fun input output =>
+  Tensor.ofCoordFn fun (input, output, _) =>
     let position := finProdFinEquiv.symm input
     (matrix output position.1).decode decodeElement position.2
 
@@ -289,7 +289,7 @@ noncomputable def decode {Code : Type} {inputBlocks outputDim : Nat}
     get2 (matrix.decode decodeElement) input output =
       (matrix output (finProdFinEquiv.symm input).1).decode decodeElement
         (finProdFinEquiv.symm input).2 := by
-  simp [decode, Tensor.matrix, Tensor.get2]
+  simp [decode]
 
 /-- Every decoded MXFP4 matrix coordinate is bounded by six times the scale of its block. -/
 theorem abs_decode_mxfp4_le {inputBlocks outputDim : Nat}
@@ -344,12 +344,12 @@ theorem vecMatMul_quantizeMXFP4Matrix_error_le {inputBlocks outputDim : Nat}
         6 * scaleValue (scale output inputBlock))
     (input : Tensor ℝ [inputBlocks * 32]) (output : Fin outputDim) :
     |Tensor.getScalar
-          (Tensor.vecmat input ((quantizeMXFP4Matrix scale weights).decode decodeE2M1)) output -
-        Tensor.getScalar (Tensor.vecmat input weights) output| ≤
+          (Tensor.matmul input ((quantizeMXFP4Matrix scale weights).decode decodeE2M1)) output -
+        Tensor.getScalar (Tensor.matmul input weights) output| ≤
       ∑ index : Fin (inputBlocks * 32),
         |Tensor.getScalar input index| *
           scaleValue (scale output (finProdFinEquiv.symm index).1) := by
-  simp only [Tensor.vecmat, Tensor.getScalar_contract_vecMat_eq_sum]
+  simp only [Tensor.matmul_vectorMatrix_eq_contract, Tensor.getScalar_contract_vecmat_eq_sum]
   rw [← Finset.sum_sub_distrib]
   calc
     |∑ index : Fin (inputBlocks * 32),
@@ -399,15 +399,15 @@ theorem vecMatMul_mxfp8_mxfp4_error_le {format : FP8Format}
       |get2 weights (finProdFinEquiv (inputBlock, offset)) output| ≤
         6 * scaleValue (scale output inputBlock))
     (output : Fin outputDim) :
-    |Tensor.getScalar (Tensor.vecmat input.decode
+    |Tensor.getScalar (Tensor.matmul input.decode
           ((quantizeMXFP4Matrix scale weights).decode decodeE2M1)) output -
-        Tensor.getScalar (Tensor.vecmat sourceInput weights) output| ≤
+        Tensor.getScalar (Tensor.matmul sourceInput weights) output| ≤
       ∑ index : Fin (inputBlocks * 32),
         (Tensor.getScalar input.errorBound index *
             (6 * scaleValue (scale output (finProdFinEquiv.symm index).1)) +
           |Tensor.getScalar sourceInput index| *
             scaleValue (scale output (finProdFinEquiv.symm index).1)) := by
-  simp only [Tensor.vecmat, Tensor.getScalar_contract_vecMat_eq_sum]
+  simp only [Tensor.matmul_vectorMatrix_eq_contract, Tensor.getScalar_contract_vecmat_eq_sum]
   rw [← Finset.sum_sub_distrib]
   calc
     |∑ index : Fin (inputBlocks * 32),

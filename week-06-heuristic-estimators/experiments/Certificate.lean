@@ -78,7 +78,7 @@ private def certify (tokens index : Nat) (positive : 0 < tokens) (bytes : ByteAr
   let mse := Sketch.error weights tails residual
   let budget := bound * energy
   unless mse ≤ budget do throw <| IO.userError "exact score error exceeds its Gram certificate"
-  let differences := Tensor.matvec tails residual
+  let differences := Tensor.matmul tails residual
   let initial := differences.getScalar ⟨0, positive⟩
   let low := Tensor.foldl min initial differences
   let high := Tensor.foldl max initial differences

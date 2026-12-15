@@ -49,14 +49,14 @@ theorem score_mean {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
     (∫ ω, score (query ω) (key ω) ∂μ) =
       estimate (Tensor.ofFn fun i => ∫ ω, (query ω).getScalar i ∂μ)
         (Tensor.ofFn fun i => ∫ ω, (key ω).getScalar i ∂μ)
-        (Tensor.matrix fun i j => covariance
+        (Tensor.ofCoordFn fun (i, j, _) => covariance
           (fun ω => (query ω).getScalar i) (fun ω => (key ω).getScalar j) μ) := by
   simp_rw [score_eq_sum]
   rw [integral_finsetSum Finset.univ
     (f := fun i ω => (query ω).getScalar i * (key ω).getScalar i)
     (fun i _ => (hq i).integrable_mul (hk i))]
   simp only [estimate, score_eq_sum, vector_sum_eq, Tensor.getScalar_ofFn]
-  simp only [matrix_entry, ← Finset.sum_add_distrib]
+  simp only [ofCoordFn_entry, ← Finset.sum_add_distrib]
   exact Finset.sum_congr rfl fun i _ => product_mean (hq i) (hk i)
 
 /-- Projecting query and key with a symmetric idempotent matrix `P` loses `qᵀ (k - P k)`, the
@@ -64,12 +64,12 @@ score against the discarded part of the key. -/
 theorem score_projection_error {d : Nat} (projection : Tensor ℝ [d, d])
     (hsym : ∀ i j : Fin d, projection[(i, j)] = projection[(j, i)])
     (hid : Tensor.matmul projection projection = projection) (query key : Tensor ℝ [d]) :
-    score query key - score (Tensor.matvec projection query) (Tensor.matvec projection key) =
-      score query (key - Tensor.matvec projection key) := by
+    score query key - score (Tensor.matmul projection query) (Tensor.matmul projection key) =
+      score query (key - Tensor.matmul projection key) := by
   have hadjoint (x y : Tensor ℝ [d]) :
-      score (Tensor.matvec projection x) y = score x (Tensor.matvec projection y) := by
-    simp only [score_eq_sum, Tensor.matvec, Tensor.getScalar_contract_matVec_eq_sum,
-      Finset.sum_mul, Finset.mul_sum]
+      score (Tensor.matmul projection x) y = score x (Tensor.matmul projection y) := by
+    simp only [score_eq_sum, Tensor.matmul_matrixVector_eq_contract,
+      Tensor.getScalar_contract_matvec_eq_sum, Finset.sum_mul, Finset.mul_sum]
     rw [Finset.sum_comm]
     apply Finset.sum_congr rfl
     intro i _
@@ -79,10 +79,10 @@ theorem score_projection_error {d : Nat} (projection : Tensor ℝ [d, d])
       x.getScalar i * (projection[(i, j)] * y.getScalar j)
     rw [hsym j i]
     ring
-  have htwice : Tensor.matvec projection (Tensor.matvec projection key) =
-      Tensor.matvec projection key := by
-    simp only [Tensor.matvec]
-    rw [Tensor.contract_matVec_assoc, hid]
+  have htwice : Tensor.matmul projection (Tensor.matmul projection key) =
+      Tensor.matmul projection key := by
+    simp only [Tensor.matmul_matrixVector_eq_contract]
+    rw [Tensor.contract_matvec_assoc, hid]
   rw [hadjoint, htwice]
   simp only [score_eq_sum, Tensor.getScalar_sub, mul_sub, Finset.sum_sub_distrib]
 
