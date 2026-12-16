@@ -49,17 +49,22 @@ theorem firstInvalid.spec (count : Nat) (valid : Nat → Bool) :
     | some i => suff = [] ∧ i < count ∧ valid i = false ∧ ∀ j, j < i → valid j = true
   all_goals simp_all [Std.Internal.ForIn.toList_range, Std.Legacy.Range.size,
     ← List.range_eq_range']
+  -- The goals name their hypotheses differently (Lean 4.37's `simp_all` introduces the bound
+  -- index of one of them), so the range equation and the result are found by their types.
   all_goals
-    next pref cur suff result hrange ih hvalid =>
-      -- The next range index is the length of the already-checked prefix.
+    -- The next range index is the length of the already-checked prefix.
+    have position : ∀ {pref suff : List Nat} {cur : Nat},
+        List.range count = pref ++ cur :: suff → pref.length < count ∧ cur = pref.length := by
+      intro pref suff cur hrange
       have hlen : pref.length < count := by
         have := congrArg List.length hrange
         simp only [List.length_range, List.length_append, List.length_cons] at this
         omega
-      have hcur : cur = pref.length := by
-        have := congrArg (fun xs : List Nat => xs[pref.length]?) hrange
-        simpa [hlen] using this.symm
-      cases result <;> simp_all <;> grind
+      have := congrArg (fun xs : List Nat => xs[pref.length]?) hrange
+      exact ⟨hlen, by simpa [hlen] using this.symm⟩
+    obtain ⟨hlen, hcur⟩ := position ‹List.range count = _ ++ _ :: _›
+    clear position
+    cases ‹Option Nat› <;> simp_all <;> grind
 
 /-- `firstInvalid` returns `none` iff every index below `count` passes `valid`. -/
 theorem firstInvalid_eq_none_iff (count : Nat) (valid : Nat → Bool) :

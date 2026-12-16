@@ -327,6 +327,7 @@ theorem runSpec_eq_runSpecAuto_of_routesAgree
   | cons index rest ih =>
       simp only [RoutesAgree] at hRoutes
       rw [runSpec, runSpecAuto]
+      dsimp only
       rw [DecoderLayer.specStep_eq_specStepAuto_of_routeAgrees
         (hRoute := hRoutes.1)]
       rw [ih _ _ _ hRoutes.2]
