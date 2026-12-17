@@ -6,6 +6,12 @@ So I wrote a small bridge between them. TorchLean's backward specifications turn
 
 tl;dr: six theorems connecting TorchLean to LeanNCD, all by definition, with only the three standard axioms. Then two figures. The first marks every place in four open LLMs where the backward pass adds up several cotangents, which is where the bits get decided. The second takes the gradient of a small MNIST network and sums it in three perfectly reasonable orders: 40,647 of its 100,352 entries come out different.
 
+## In plain words
+
+Here's how I think about it. Every layer of a network knows two things: how to compute its output from its input, and, given how the loss changes with its output, how the loss changes with its input. A lens is just that pair of maps. Gluing layers together glues their lenses together, and backpropagation through the whole network falls out of the gluing. That's the categorical picture, and it is the same for an MLP, a transformer or a looped model.
+
+The picture also shows the wiring. When a value is used in two places on the way forward, two gradients come back for it on the way back, and they have to be added. Over the real numbers it doesn't matter in which order. On a computer it does, because floating-point addition isn't associative. So the diagram tells us *where* the numbers can come out differently, and the implementation decides *how*. TorchLean writes that "how" down, as an explicit order for every sum.
+
 ## A bit of context
 
 In LeanNCD, a lens from \((A, A')\) to \((B, B')\) is a pair of maps: a forward map \(f : A \to B\), and a backward map \(f^\sharp : A \times B' \to A'\) that takes the input and an incoming cotangent and returns a cotangent for the input. Composing two lenses composes the forward maps and chains the backward maps in the opposite direction. That is reverse-mode differentiation, written as a categorical construction rather than as a tape.
@@ -94,6 +100,15 @@ The long tail is cancellation. The worst entry has only 15 nonzero terms, whose 
 One more thing I didn't quite expect: the classical first-order bounds are very loose here. The largest error, measured in units of \(2^{-24}\sum_i |t_i|\), is 5.8 for the left fold, against a worst-case factor of 255. For the pairwise tree it is 3.0 against 8. So the depth of the tree really does show up in practice, just much more mildly than the bound suggests.
 
 Caveat: this is numpy with every add, multiply and divide rounded once to binary32, not TorchLean itself. TorchLean's CPU path also does a left fold over the examples, but no existing command prints this particular gradient, so I haven't checked the left-fold column bit for bit against TorchLean yet.
+
+## What is this good for?
+
+A few places where I think having both views side by side is genuinely useful:
+
+- **One proof for every architecture.** Statements at the level of lenses, such as "the backward pass of a composite is the composite of the backward passes", are proved once and hold for every model built from VJP specs. That's the kind of generality we keep wanting in TorchLean anyway: prove the family once, and let every model be an instance.
+- **Memory.** LeanNCD's saving components say what each layer keeps for its backward pass. ReLU keeps its input, and a linear layer keeps nothing for the input gradient. That's exactly the information activation checkpointing and memory planning work with, stated as theorems rather than as comments.
+- **Reproducible training.** Every orange sum in Figure 5 is a place where two correct implementations can disagree in the last bits. If we want training to be bitwise reproducible, or a trainer and a sampler to agree bit for bit (as in Thinking Machines' recent [zero train-inference mismatch](https://thinkingmachines.ai/news/zero-train-inference-mismatch/) work), these are precisely the places where the order has to be fixed.
+- **Compilers and kernel fusion.** Rewrites that are equal as lenses, like reassociating a sum or fusing two kernels, are valid over the reals. The fan-in map shows which of them change the bits, and those are the ones that need a reduction order and an error bound, which is what TorchLean's reduction trees provide.
 
 ## Some thoughts
 
