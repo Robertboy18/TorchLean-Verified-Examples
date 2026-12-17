@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 300" role="img" font-family="IBM Plex Sans, system-ui, sans-serif">
+<line x1="62" y1="234.8" x2="646" y2="234.8" stroke="#c9d2d8" stroke-width="1"/>
+<text x="55.0" y="238.3" font-size="10" fill="#69737d" text-anchor="end" font-weight="normal">1</text>
+<line x1="62" y1="190.6" x2="646" y2="190.6" stroke="#c9d2d8" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="55.0" y="194.1" font-size="10" fill="#69737d" text-anchor="end" font-weight="normal">10</text>
+<line x1="62" y1="146.5" x2="646" y2="146.5" stroke="#c9d2d8" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="55.0" y="150.0" font-size="10" fill="#69737d" text-anchor="end" font-weight="normal">10²</text>
+<line x1="62" y1="102.3" x2="646" y2="102.3" stroke="#c9d2d8" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="55.0" y="105.8" font-size="10" fill="#69737d" text-anchor="end" font-weight="normal">10³</text>
+<line x1="62" y1="58.2" x2="646" y2="58.2" stroke="#c9d2d8" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="55.0" y="61.7" font-size="10" fill="#69737d" text-anchor="end" font-weight="normal">10⁴</text>
+<line x1="62" y1="14.0" x2="646" y2="14.0" stroke="#c9d2d8" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="55.0" y="17.5" font-size="10" fill="#69737d" text-anchor="end" font-weight="normal">10⁵</text>
+<rect x="66.3" y="37.1" width="9.1" height="210.9" fill="#1d4f91"><title>left_fold: 29969</title></rect>
+<rect x="76.4" y="31.9" width="9.1" height="216.1" fill="#c2410c"><title>pairwise: 39215</title></rect>
+<rect x="86.5" y="33.3" width="9.1" height="214.7" fill="#0f766e"><title>blocks32: 36459</title></rect>
+<text x="81.5" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">0</text>
+<rect x="105.2" y="44.8" width="9.1" height="203.2" fill="#1d4f91"><title>left_fold: 20079</title></rect>
+<rect x="115.3" y="45.8" width="9.1" height="202.2" fill="#c2410c"><title>pairwise: 19034</title></rect>
+<rect x="125.5" y="44.2" width="9.1" height="203.8" fill="#0f766e"><title>blocks32: 20650</title></rect>
+<text x="120.4" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">1</text>
+<rect x="144.1" y="58.2" width="9.1" height="189.8" fill="#1d4f91"><title>left_fold: 9986</title></rect>
+<rect x="154.3" y="77.6" width="9.1" height="170.4" fill="#c2410c"><title>pairwise: 3629</title></rect>
+<rect x="164.4" y="73.0" width="9.1" height="175.0" fill="#0f766e"><title>blocks32: 4612</title></rect>
+<text x="159.3" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">2</text>
+<rect x="183.1" y="82.9" width="9.1" height="165.1" fill="#1d4f91"><title>left_fold: 2750</title></rect>
+<rect x="193.2" y="98.0" width="9.1" height="150.0" fill="#c2410c"><title>pairwise: 1250</title></rect>
+<rect x="203.3" y="95.8" width="9.1" height="152.2" fill="#0f766e"><title>blocks32: 1402</title></rect>
+<text x="198.3" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">4</text>
+<rect x="222.0" y="106.6" width="9.1" height="141.4" fill="#1d4f91"><title>left_fold: 800</title></rect>
+<rect x="232.1" y="111.8" width="9.1" height="136.2" fill="#c2410c"><title>pairwise: 608</title></rect>
+<rect x="242.3" y="112.2" width="9.1" height="135.8" fill="#0f766e"><title>blocks32: 597</title></rect>
+<text x="237.2" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">8</text>
+<rect x="260.9" y="123.2" width="9.1" height="124.8" fill="#1d4f91"><title>left_fold: 337</title></rect>
+<rect x="271.1" y="128.1" width="9.1" height="119.9" fill="#c2410c"><title>pairwise: 260</title></rect>
+<rect x="281.2" y="128.9" width="9.1" height="119.1" fill="#0f766e"><title>blocks32: 250</title></rect>
+<text x="276.1" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">16</text>
+<rect x="299.9" y="138.6" width="9.1" height="109.4" fill="#1d4f91"><title>left_fold: 151</title></rect>
+<rect x="310.0" y="143.3" width="9.1" height="104.7" fill="#c2410c"><title>pairwise: 118</title></rect>
+<rect x="320.1" y="141.0" width="9.1" height="107.0" fill="#0f766e"><title>blocks32: 133</title></rect>
+<text x="315.1" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">32</text>
+<rect x="338.8" y="149.3" width="9.1" height="98.7" fill="#1d4f91"><title>left_fold: 86</title></rect>
+<rect x="348.9" y="156.2" width="9.1" height="91.8" fill="#c2410c"><title>pairwise: 60</title></rect>
+<rect x="359.1" y="153.6" width="9.1" height="94.4" fill="#0f766e"><title>blocks32: 69</title></rect>
+<text x="354.0" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">64</text>
+<rect x="377.7" y="166.0" width="9.1" height="82.0" fill="#1d4f91"><title>left_fold: 36</title></rect>
+<rect x="387.9" y="169.5" width="9.1" height="78.5" fill="#c2410c"><title>pairwise: 30</title></rect>
+<rect x="398.0" y="170.2" width="9.1" height="77.8" fill="#0f766e"><title>blocks32: 29</title></rect>
+<text x="392.9" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">128</text>
+<rect x="416.7" y="180.4" width="9.1" height="67.6" fill="#1d4f91"><title>left_fold: 17</title></rect>
+<rect x="426.8" y="194.9" width="9.1" height="53.1" fill="#c2410c"><title>pairwise: 8</title></rect>
+<rect x="436.9" y="190.6" width="9.1" height="57.4" fill="#0f766e"><title>blocks32: 10</title></rect>
+<text x="431.9" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">256</text>
+<rect x="455.6" y="213.7" width="9.1" height="34.3" fill="#1d4f91"><title>left_fold: 3</title></rect>
+<rect x="465.7" y="194.9" width="9.1" height="53.1" fill="#c2410c"><title>pairwise: 8</title></rect>
+<rect x="475.9" y="188.8" width="9.1" height="59.2" fill="#0f766e"><title>blocks32: 11</title></rect>
+<text x="470.8" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">512</text>
+<rect x="494.5" y="192.6" width="9.1" height="55.4" fill="#1d4f91"><title>left_fold: 9</title></rect>
+<rect x="504.7" y="200.4" width="9.1" height="47.6" fill="#c2410c"><title>pairwise: 6</title></rect>
+<rect x="514.8" y="213.7" width="9.1" height="34.3" fill="#0f766e"><title>blocks32: 3</title></rect>
+<text x="509.7" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">1024</text>
+<rect x="533.5" y="234.8" width="9.1" height="13.2" fill="#1d4f91"><title>left_fold: 1</title></rect>
+<rect x="553.7" y="234.8" width="9.1" height="13.2" fill="#0f766e"><title>blocks32: 1</title></rect>
+<text x="548.7" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">2048</text>
+<rect x="572.4" y="213.7" width="9.1" height="34.3" fill="#1d4f91"><title>left_fold: 3</title></rect>
+<rect x="582.5" y="221.5" width="9.1" height="26.5" fill="#c2410c"><title>pairwise: 2</title></rect>
+<rect x="592.7" y="221.5" width="9.1" height="26.5" fill="#0f766e"><title>blocks32: 2</title></rect>
+<text x="587.6" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">4096</text>
+<rect x="611.3" y="234.8" width="9.1" height="13.2" fill="#1d4f91"><title>left_fold: 1</title></rect>
+<text x="626.5" y="263.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">8192</text>
+<line x1="62" y1="248" x2="646" y2="248" stroke="#252b32" stroke-width="1.2"/>
+<line x1="62" y1="14" x2="62" y2="248" stroke="#252b32" stroke-width="1.2"/>
+<text x="354.0" y="288.0" font-size="11" fill="#252b32" text-anchor="middle" font-weight="normal">ULP distance from the correctly rounded sum</text>
+<text x="16" y="131.0" font-size="11" fill="#252b32" text-anchor="middle" transform="rotate(-90 16 131.0)">entries</text>
+</svg>

@@ -1,0 +1,37 @@
+model,kind,rows,fixed_arity_rows,sums_per_token_per_forward_pass,max_arity
+MiniMax-M2.7,residual,2,2,124,2
+MiniMax-M2.7,attention input,1,1,62,3
+MiniMax-M2.7,MoE input,1,1,62,9
+MiniMax-M2.7,gate broadcast,1,1,496,3072
+MiniMax-M2.7,attention K/V,2,0,0,
+MiniMax-M2.7,tied embeddings,1,0,0,
+MiniMax-M2.7,shared weights,1,0,0,
+MiniMax-M2.7,per-weight token sum,1,0,0,
+Qwen3-Next-80B-A3B,residual,2,2,96,2
+Qwen3-Next-80B-A3B,attention input,2,2,48,3
+Qwen3-Next-80B-A3B,MoE input,1,1,48,14
+Qwen3-Next-80B-A3B,gate broadcast,2,2,528,2048
+Qwen3-Next-80B-A3B,attention K/V,2,0,0,
+Qwen3-Next-80B-A3B,token mixing,1,0,0,
+Qwen3-Next-80B-A3B,tied embeddings,1,0,0,
+Qwen3-Next-80B-A3B,shared weights,1,0,0,
+Qwen3-Next-80B-A3B,per-weight token sum,3,0,0,
+DeepSeek-V4-Flash,hyper-connection,4,4,174,4
+DeepSeek-V4-Flash,attention input,3,3,86,4
+DeepSeek-V4-Flash,MoE input,1,1,43,9
+DeepSeek-V4-Flash,gate broadcast,4,4,950,4096
+DeepSeek-V4-Flash,attention K/V,3,0,0,
+DeepSeek-V4-Flash,tied embeddings,1,0,0,
+DeepSeek-V4-Flash,shared weights,1,0,0,
+DeepSeek-V4-Flash,per-weight token sum,3,0,0,
+Inkling 2 Mini,residual,2,2,88,2
+Inkling 2 Mini,attention residual,9,9,133,19
+Inkling 2 Mini,loop,6,6,253,22
+Inkling 2 Mini,attention K/V,4,2,64,4
+Inkling 2 Mini,attention input,3,3,64,6
+Inkling 2 Mini,token mixing,2,1,192,2
+Inkling 2 Mini,MoE input,1,1,48,9
+Inkling 2 Mini,gate broadcast,1,1,384,2304
+Inkling 2 Mini,shared weights,3,0,0,
+Inkling 2 Mini,tied embeddings,1,0,0,
+Inkling 2 Mini,per-weight token sum,2,0,0,

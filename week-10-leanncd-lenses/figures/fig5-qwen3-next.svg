@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" class="ncd" role="img" font-family="IBM Plex Sans, system-ui, sans-serif">
+<defs><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#1d4f91"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9a3412"/></marker><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#0f766e"/></marker><marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#8a949c"/></marker><marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#6d28d9"/></marker><marker id="au" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#c2410c"/></marker></defs>
+<rect x="53.2" y="6" width="362.8" height="348.0" rx="6" fill="#fdf3e6" stroke="#e3b274" stroke-dasharray="5 4"/>
+<text x="234.6" y="19.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">36 layers</text>
+<rect x="419.6" y="6" width="359.2" height="348.0" rx="6" fill="#ecf3f9" stroke="#9bb8d1" stroke-dasharray="5 4"/>
+<text x="599.2" y="19.0" font-size="10" fill="#69737d" text-anchor="middle" font-weight="normal">12 layers</text>
+<text x="6.0" y="19.0" font-size="10.5" fill="#69737d" text-anchor="start" font-weight="normal">(c)</text>
+<line x1="20.0" y1="182.0" x2="794.0" y2="182.0" stroke="#c9d2d8" stroke-width="1.2" stroke-dasharray="7 4"/>
+<line x1="20.0" y1="186.0" x2="794.0" y2="186.0" stroke="#c9d2d8" stroke-width="1.2" stroke-dasharray="7 4"/>
+<text x="11" y="109.0" font-size="10" fill="#69737d" font-style="italic" text-anchor="middle" transform="rotate(-90 11 109.0)">forward</text>
+<text x="11" y="259.0" font-size="10" fill="#69737d" font-style="italic" text-anchor="middle" transform="rotate(-90 11 259.0)">backward</text>
+<line x1="28.0" y1="154.0" x2="87.2" y2="154.0" stroke="#1d4f91" stroke-width="1.6"/>
+<line x1="79.2" y1="214.0" x2="28.0" y2="214.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<line x1="87.2" y1="154.0" x2="206.2" y2="154.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<line x1="215.2" y1="214.0" x2="96.2" y2="214.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<line x1="223.2" y1="154.0" x2="274.4" y2="154.0" stroke="#1d4f91" stroke-width="1.6"/>
+<line x1="266.4" y1="214.0" x2="215.2" y2="214.0" stroke="#9a3412" stroke-width="1.6"/>
+<line x1="274.4" y1="154.0" x2="385.4" y2="154.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<line x1="394.4" y1="214.0" x2="283.4" y2="214.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<line x1="402.4" y1="154.0" x2="453.6" y2="154.0" stroke="#1d4f91" stroke-width="1.6"/>
+<line x1="445.6" y1="214.0" x2="394.4" y2="214.0" stroke="#9a3412" stroke-width="1.6"/>
+<line x1="453.6" y1="154.0" x2="552.6" y2="154.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<line x1="561.6" y1="214.0" x2="462.6" y2="214.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<line x1="569.6" y1="154.0" x2="620.8" y2="154.0" stroke="#1d4f91" stroke-width="1.6"/>
+<line x1="612.8" y1="214.0" x2="561.6" y2="214.0" stroke="#9a3412" stroke-width="1.6"/>
+<line x1="620.8" y1="154.0" x2="731.8" y2="154.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<line x1="740.8" y1="214.0" x2="629.8" y2="214.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<line x1="748.8" y1="154.0" x2="792.0" y2="154.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<line x1="792.0" y1="214.0" x2="740.8" y2="214.0" stroke="#9a3412" stroke-width="1.6"/>
+<text x="30.0" y="148.0" font-size="10" fill="#1d4f91" text-anchor="start" font-weight="normal">h</text>
+<text x="30.0" y="228.0" font-size="10" fill="#9a3412" text-anchor="start" font-weight="normal">dh</text>
+<circle cx="87.2" cy="154.0" r="3" fill="#1d4f91"/>
+<line x1="87.2" y1="154.0" x2="87.2" y2="122.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<line x1="87.2" y1="247.0" x2="87.2" y2="222.0" stroke="#9a3412" stroke-width="1.6"/>
+<g class="ncd-sum"><title>the 2 cotangents of the residual stream are added here; in floating point the order of this sum decides the bits</title><circle cx="87.2" cy="214.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="87.2" y="218.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="87.2" y="202.0" font-size="10" fill="#c2410c" text-anchor="middle" font-weight="bold">2</text>
+<line x1="215.2" y1="121.0" x2="215.2" y2="145.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<g><circle cx="215.2" cy="154.0" r="8" fill="white" stroke="#1d4f91" stroke-width="1.6"/><text x="215.2" y="158.5" font-size="13" fill="#1d4f91" text-anchor="middle" font-weight="bold">+</text></g>
+<circle cx="215.2" cy="214.0" r="3" fill="#9a3412"/>
+<line x1="215.2" y1="214.0" x2="215.2" y2="246.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<circle cx="274.4" cy="154.0" r="3" fill="#1d4f91"/>
+<line x1="274.4" y1="154.0" x2="274.4" y2="122.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<line x1="274.4" y1="247.0" x2="274.4" y2="222.0" stroke="#9a3412" stroke-width="1.6"/>
+<g class="ncd-sum"><title>the 2 cotangents of the residual stream are added here; in floating point the order of this sum decides the bits</title><circle cx="274.4" cy="214.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="274.4" y="218.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="274.4" y="202.0" font-size="10" fill="#c2410c" text-anchor="middle" font-weight="bold">2</text>
+<line x1="394.4" y1="136.5" x2="394.4" y2="145.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<g><circle cx="394.4" cy="154.0" r="8" fill="white" stroke="#1d4f91" stroke-width="1.6"/><text x="394.4" y="158.5" font-size="13" fill="#1d4f91" text-anchor="middle" font-weight="bold">+</text></g>
+<circle cx="394.4" cy="214.0" r="3" fill="#9a3412"/>
+<line x1="394.4" y1="214.0" x2="394.4" y2="230.5" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<circle cx="453.6" cy="154.0" r="3" fill="#1d4f91"/>
+<line x1="453.6" y1="154.0" x2="453.6" y2="122.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<line x1="453.6" y1="247.0" x2="453.6" y2="222.0" stroke="#9a3412" stroke-width="1.6"/>
+<g class="ncd-sum"><title>the 2 cotangents of the residual stream are added here; in floating point the order of this sum decides the bits</title><circle cx="453.6" cy="214.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="453.6" y="218.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="453.6" y="202.0" font-size="10" fill="#c2410c" text-anchor="middle" font-weight="bold">2</text>
+<line x1="561.6" y1="121.0" x2="561.6" y2="145.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<g><circle cx="561.6" cy="154.0" r="8" fill="white" stroke="#1d4f91" stroke-width="1.6"/><text x="561.6" y="158.5" font-size="13" fill="#1d4f91" text-anchor="middle" font-weight="bold">+</text></g>
+<circle cx="561.6" cy="214.0" r="3" fill="#9a3412"/>
+<line x1="561.6" y1="214.0" x2="561.6" y2="246.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<circle cx="620.8" cy="154.0" r="3" fill="#1d4f91"/>
+<line x1="620.8" y1="154.0" x2="620.8" y2="122.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<line x1="620.8" y1="247.0" x2="620.8" y2="222.0" stroke="#9a3412" stroke-width="1.6"/>
+<g class="ncd-sum"><title>the 2 cotangents of the residual stream are added here; in floating point the order of this sum decides the bits</title><circle cx="620.8" cy="214.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="620.8" y="218.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="620.8" y="202.0" font-size="10" fill="#c2410c" text-anchor="middle" font-weight="bold">2</text>
+<line x1="740.8" y1="136.5" x2="740.8" y2="145.0" stroke="#1d4f91" stroke-width="1.6" marker-end="url(#af)"/>
+<g><circle cx="740.8" cy="154.0" r="8" fill="white" stroke="#1d4f91" stroke-width="1.6"/><text x="740.8" y="158.5" font-size="13" fill="#1d4f91" text-anchor="middle" font-weight="bold">+</text></g>
+<circle cx="740.8" cy="214.0" r="3" fill="#9a3412"/>
+<line x1="740.8" y1="214.0" x2="740.8" y2="230.5" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<line x1="111.2" y1="98.0" x2="141.2" y2="98.0" stroke="#1d4f91" stroke-width="1.6"/>
+<line x1="141.2" y1="95.5" x2="141.2" y2="100.5" stroke="#1d4f91" stroke-width="1.2"/>
+<circle cx="141.2" cy="98.0" r="2.6" fill="#1d4f91"/>
+<line x1="141.2" y1="95.5" x2="156.2" y2="95.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="141.2" y1="100.5" x2="156.2" y2="100.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="157.2" y1="272.5" x2="141.2" y2="272.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="157.2" y1="267.5" x2="141.2" y2="267.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="141.2" y1="267.5" x2="141.2" y2="272.5" stroke="#9a3412" stroke-width="1.2"/>
+<line x1="141.2" y1="270.0" x2="134.2" y2="270.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<line x1="117.2" y1="270.0" x2="112.2" y2="270.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<g class="ncd-sum"><title>the 2 cotangents of this value are added here; in floating point the order of this sum decides the bits</title><circle cx="125.2" cy="270.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="125.2" y="274.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="125.2" y="258.0" font-size="10" fill="#c2410c" text-anchor="middle" font-weight="bold">2</text>
+<line x1="298.4" y1="98.0" x2="328.4" y2="98.0" stroke="#1d4f91" stroke-width="1.6"/>
+<line x1="328.4" y1="65.5" x2="328.4" y2="130.5" stroke="#1d4f91" stroke-width="1.2"/>
+<circle cx="328.4" cy="98.0" r="2.6" fill="#1d4f91"/>
+<line x1="328.4" y1="65.5" x2="343.4" y2="65.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="70.5" x2="343.4" y2="70.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="75.5" x2="343.4" y2="75.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="80.5" x2="343.4" y2="80.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="85.5" x2="343.4" y2="85.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="90.5" x2="343.4" y2="90.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="95.5" x2="343.4" y2="95.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="100.5" x2="343.4" y2="100.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="105.5" x2="343.4" y2="105.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="110.5" x2="343.4" y2="110.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="115.5" x2="343.4" y2="115.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="120.5" x2="343.4" y2="120.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="125.5" x2="343.4" y2="125.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="328.4" y1="130.5" x2="343.4" y2="130.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="344.4" y1="302.5" x2="328.4" y2="302.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="297.5" x2="328.4" y2="297.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="292.5" x2="328.4" y2="292.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="287.5" x2="328.4" y2="287.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="282.5" x2="328.4" y2="282.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="277.5" x2="328.4" y2="277.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="272.5" x2="328.4" y2="272.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="267.5" x2="328.4" y2="267.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="262.5" x2="328.4" y2="262.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="257.5" x2="328.4" y2="257.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="252.5" x2="328.4" y2="252.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="247.5" x2="328.4" y2="247.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="242.5" x2="328.4" y2="242.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="344.4" y1="237.5" x2="328.4" y2="237.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="328.4" y1="237.5" x2="328.4" y2="302.5" stroke="#9a3412" stroke-width="1.2"/>
+<line x1="328.4" y1="270.0" x2="321.4" y2="270.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<line x1="304.4" y1="270.0" x2="299.4" y2="270.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<g class="ncd-sum"><title>the 14 cotangents of this value are added here; in floating point the order of this sum decides the bits</title><circle cx="312.4" cy="270.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="312.4" y="274.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="312.4" y="258.0" font-size="10" fill="#c2410c" text-anchor="middle" font-weight="bold">14</text>
+<line x1="477.6" y1="98.0" x2="507.6" y2="98.0" stroke="#1d4f91" stroke-width="1.6"/>
+<line x1="507.6" y1="93.0" x2="507.6" y2="103.0" stroke="#1d4f91" stroke-width="1.2"/>
+<circle cx="507.6" cy="98.0" r="2.6" fill="#1d4f91"/>
+<line x1="507.6" y1="93.0" x2="522.6" y2="93.0" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="507.6" y1="98.0" x2="522.6" y2="98.0" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="507.6" y1="103.0" x2="522.6" y2="103.0" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="523.6" y1="275.0" x2="507.6" y2="275.0" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="523.6" y1="270.0" x2="507.6" y2="270.0" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="523.6" y1="265.0" x2="507.6" y2="265.0" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="507.6" y1="265.0" x2="507.6" y2="275.0" stroke="#9a3412" stroke-width="1.2"/>
+<line x1="507.6" y1="270.0" x2="500.6" y2="270.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<line x1="483.6" y1="270.0" x2="478.6" y2="270.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<g class="ncd-sum"><title>the 3 cotangents of this value are added here; in floating point the order of this sum decides the bits</title><circle cx="491.6" cy="270.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="491.6" y="274.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="491.6" y="258.0" font-size="10" fill="#c2410c" text-anchor="middle" font-weight="bold">3</text>
+<line x1="644.8" y1="98.0" x2="674.8" y2="98.0" stroke="#1d4f91" stroke-width="1.6"/>
+<line x1="674.8" y1="65.5" x2="674.8" y2="130.5" stroke="#1d4f91" stroke-width="1.2"/>
+<circle cx="674.8" cy="98.0" r="2.6" fill="#1d4f91"/>
+<line x1="674.8" y1="65.5" x2="689.8" y2="65.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="70.5" x2="689.8" y2="70.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="75.5" x2="689.8" y2="75.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="80.5" x2="689.8" y2="80.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="85.5" x2="689.8" y2="85.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="90.5" x2="689.8" y2="90.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="95.5" x2="689.8" y2="95.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="100.5" x2="689.8" y2="100.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="105.5" x2="689.8" y2="105.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="110.5" x2="689.8" y2="110.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="115.5" x2="689.8" y2="115.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="120.5" x2="689.8" y2="120.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="125.5" x2="689.8" y2="125.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="674.8" y1="130.5" x2="689.8" y2="130.5" stroke="#1d4f91" stroke-width="1.1"/>
+<line x1="690.8" y1="302.5" x2="674.8" y2="302.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="297.5" x2="674.8" y2="297.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="292.5" x2="674.8" y2="292.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="287.5" x2="674.8" y2="287.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="282.5" x2="674.8" y2="282.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="277.5" x2="674.8" y2="277.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="272.5" x2="674.8" y2="272.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="267.5" x2="674.8" y2="267.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="262.5" x2="674.8" y2="262.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="257.5" x2="674.8" y2="257.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="252.5" x2="674.8" y2="252.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="247.5" x2="674.8" y2="247.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="242.5" x2="674.8" y2="242.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="690.8" y1="237.5" x2="674.8" y2="237.5" stroke="#9a3412" stroke-width="1.1"/>
+<line x1="674.8" y1="237.5" x2="674.8" y2="302.5" stroke="#9a3412" stroke-width="1.2"/>
+<line x1="674.8" y1="270.0" x2="667.8" y2="270.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<line x1="650.8" y1="270.0" x2="645.8" y2="270.0" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ab)"/>
+<g class="ncd-sum"><title>the 14 cotangents of this value are added here; in floating point the order of this sum decides the bits</title><circle cx="658.8" cy="270.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="658.8" y="274.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="658.8" y="258.0" font-size="10" fill="#c2410c" text-anchor="middle" font-weight="bold">14</text>
+<line x1="209.7" y1="34.0" x2="209.7" y2="74.0" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ag)"/>
+<text x="204.7" y="43.0" font-size="10" fill="#0f766e" text-anchor="end" font-weight="normal">θ</text>
+<line x1="209.7" y1="293.0" x2="209.7" y2="314.0" stroke="#0f766e" stroke-width="1.6"/>
+<g class="ncd-sum"><title>the gradient of θ is a sum over its uses: N</title><circle cx="209.7" cy="322.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="209.7" y="326.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="221.7" y="326.0" font-size="10" fill="#c2410c" text-anchor="start" font-weight="bold">N</text>
+<line x1="209.7" y1="330.0" x2="209.7" y2="346.0" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ag)"/>
+<text x="203.7" y="346.0" font-size="10" fill="#0f766e" text-anchor="end" font-weight="normal">dθ</text>
+<line x1="390.9" y1="34.0" x2="390.9" y2="58.5" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ag)"/>
+<text x="385.9" y="43.0" font-size="10" fill="#0f766e" text-anchor="end" font-weight="normal">θ</text>
+<line x1="390.9" y1="308.5" x2="390.9" y2="314.0" stroke="#0f766e" stroke-width="1.6"/>
+<g class="ncd-sum"><title>the gradient of θ is a sum over its uses: N</title><circle cx="390.9" cy="322.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="390.9" y="326.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="402.9" y="326.0" font-size="10" fill="#c2410c" text-anchor="start" font-weight="bold">N</text>
+<line x1="390.9" y1="330.0" x2="390.9" y2="346.0" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ag)"/>
+<text x="384.9" y="346.0" font-size="10" fill="#0f766e" text-anchor="end" font-weight="normal">dθ</text>
+<line x1="561.1" y1="34.0" x2="561.1" y2="74.0" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ag)"/>
+<text x="556.1" y="43.0" font-size="10" fill="#0f766e" text-anchor="end" font-weight="normal">θ</text>
+<line x1="561.1" y1="293.0" x2="561.1" y2="314.0" stroke="#0f766e" stroke-width="1.6"/>
+<g class="ncd-sum"><title>the gradient of θ is a sum over its uses: N</title><circle cx="561.1" cy="322.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="561.1" y="326.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="573.1" y="326.0" font-size="10" fill="#c2410c" text-anchor="start" font-weight="bold">N</text>
+<line x1="561.1" y1="330.0" x2="561.1" y2="346.0" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ag)"/>
+<text x="555.1" y="346.0" font-size="10" fill="#0f766e" text-anchor="end" font-weight="normal">dθ</text>
+<line x1="737.3" y1="34.0" x2="737.3" y2="58.5" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ag)"/>
+<text x="732.3" y="43.0" font-size="10" fill="#0f766e" text-anchor="end" font-weight="normal">θ</text>
+<line x1="737.3" y1="308.5" x2="737.3" y2="314.0" stroke="#0f766e" stroke-width="1.6"/>
+<g class="ncd-sum"><title>the gradient of θ is a sum over its uses: N</title><circle cx="737.3" cy="322.0" r="8" fill="white" stroke="#c2410c" stroke-width="1.8"/><text x="737.3" y="326.5" font-size="13" fill="#c2410c" text-anchor="middle" font-weight="bold">+</text></g>
+<text x="749.3" y="326.0" font-size="10" fill="#c2410c" text-anchor="start" font-weight="bold">N</text>
+<line x1="737.3" y1="330.0" x2="737.3" y2="346.0" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ag)"/>
+<text x="731.3" y="346.0" font-size="10" fill="#0f766e" text-anchor="end" font-weight="normal">dθ</text>
+<line x1="70.2" y1="121.0" x2="70.2" y2="246.0" stroke="#8a949c" stroke-width="1.1" stroke-dasharray="3 3" marker-end="url(#as)"/>
+<line x1="164.2" y1="121.0" x2="164.2" y2="246.0" stroke="#8a949c" stroke-width="1.1" stroke-dasharray="3 3" marker-end="url(#as)"/>
+<line x1="257.4" y1="121.0" x2="257.4" y2="246.0" stroke="#8a949c" stroke-width="1.1" stroke-dasharray="3 3" marker-end="url(#as)"/>
+<line x1="351.4" y1="136.5" x2="351.4" y2="230.5" stroke="#8a949c" stroke-width="1.1" stroke-dasharray="3 3" marker-end="url(#as)"/>
+<line x1="436.6" y1="121.0" x2="436.6" y2="246.0" stroke="#8a949c" stroke-width="1.1" stroke-dasharray="3 3" marker-end="url(#as)"/>
+<line x1="530.6" y1="121.0" x2="530.6" y2="246.0" stroke="#8a949c" stroke-width="1.1" stroke-dasharray="3 3" marker-end="url(#as)"/>
+<line x1="603.8" y1="121.0" x2="603.8" y2="246.0" stroke="#8a949c" stroke-width="1.1" stroke-dasharray="3 3" marker-end="url(#as)"/>
+<line x1="697.8" y1="136.5" x2="697.8" y2="230.5" stroke="#8a949c" stroke-width="1.1" stroke-dasharray="3 3" marker-end="url(#as)"/>
+<g class="ncd-box" data-k="n1"><title>norm</title><rect x="63.2" y="75.0" width="48.0" height="46" rx="5" fill="white" stroke="#1d4f91" stroke-width="1.4"/><text x="87.2" y="102.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">norm</text></g>
+<g class="ncd-box" data-k="n1"><title>norm</title><rect x="63.2" y="247.0" width="48.0" height="46" rx="5" fill="white" stroke="#9a3412" stroke-width="1.4"/><text x="87.2" y="274.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">R[norm]</text></g>
+<g class="ncd-box" data-k="dn"><title>DeltaNet</title><rect x="157.2" y="75.0" width="70.0" height="46" rx="5" fill="white" stroke="#1d4f91" stroke-width="1.4"/><text x="192.2" y="102.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">DeltaNet</text></g>
+<g class="ncd-box" data-k="dn"><title>DeltaNet</title><rect x="157.2" y="247.0" width="70.0" height="46" rx="5" fill="white" stroke="#9a3412" stroke-width="1.4"/><text x="192.2" y="274.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">R[DeltaNet]</text></g>
+<g class="ncd-box" data-k="n2"><title>norm</title><rect x="250.4" y="75.0" width="48.0" height="46" rx="5" fill="white" stroke="#1d4f91" stroke-width="1.4"/><text x="274.4" y="102.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">norm</text></g>
+<g class="ncd-box" data-k="n2"><title>norm</title><rect x="250.4" y="247.0" width="48.0" height="46" rx="5" fill="white" stroke="#9a3412" stroke-width="1.4"/><text x="274.4" y="274.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">R[norm]</text></g>
+<g class="ncd-box" data-k="moe1"><title>MoE 10 of 512</title><rect x="344.4" y="59.5" width="62.0" height="77" rx="5" fill="white" stroke="#1d4f91" stroke-width="1.4"/><text x="375.4" y="95.5" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">MoE</text><text x="375.4" y="108.5" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">10 of 512</text></g>
+<g class="ncd-box" data-k="moe1"><title>MoE 10 of 512</title><rect x="344.4" y="231.5" width="62.0" height="77" rx="5" fill="white" stroke="#9a3412" stroke-width="1.4"/><text x="375.4" y="267.5" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">R[MoE]</text><text x="375.4" y="280.5" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">10 of 512</text></g>
+<g class="ncd-box" data-k="n3"><title>norm</title><rect x="429.6" y="75.0" width="48.0" height="46" rx="5" fill="white" stroke="#1d4f91" stroke-width="1.4"/><text x="453.6" y="102.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">norm</text></g>
+<g class="ncd-box" data-k="n3"><title>norm</title><rect x="429.6" y="247.0" width="48.0" height="46" rx="5" fill="white" stroke="#9a3412" stroke-width="1.4"/><text x="453.6" y="274.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">R[norm]</text></g>
+<g class="ncd-box" data-k="att"><title>attn</title><rect x="523.6" y="75.0" width="50.0" height="46" rx="5" fill="white" stroke="#1d4f91" stroke-width="1.4"/><text x="548.6" y="102.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">attn</text></g>
+<g class="ncd-box" data-k="att"><title>attn</title><rect x="523.6" y="247.0" width="50.0" height="46" rx="5" fill="white" stroke="#9a3412" stroke-width="1.4"/><text x="548.6" y="274.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">R[attn]</text></g>
+<g class="ncd-box" data-k="n4"><title>norm</title><rect x="596.8" y="75.0" width="48.0" height="46" rx="5" fill="white" stroke="#1d4f91" stroke-width="1.4"/><text x="620.8" y="102.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">norm</text></g>
+<g class="ncd-box" data-k="n4"><title>norm</title><rect x="596.8" y="247.0" width="48.0" height="46" rx="5" fill="white" stroke="#9a3412" stroke-width="1.4"/><text x="620.8" y="274.0" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">R[norm]</text></g>
+<g class="ncd-box" data-k="moe2"><title>MoE 10 of 512</title><rect x="690.8" y="59.5" width="62.0" height="77" rx="5" fill="white" stroke="#1d4f91" stroke-width="1.4"/><text x="721.8" y="95.5" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">MoE</text><text x="721.8" y="108.5" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">10 of 512</text></g>
+<g class="ncd-box" data-k="moe2"><title>MoE 10 of 512</title><rect x="690.8" y="231.5" width="62.0" height="77" rx="5" fill="white" stroke="#9a3412" stroke-width="1.4"/><text x="721.8" y="267.5" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">R[MoE]</text><text x="721.8" y="280.5" font-size="10.5" fill="#252b32" text-anchor="middle" font-weight="normal">10 of 512</text></g>
+</svg>

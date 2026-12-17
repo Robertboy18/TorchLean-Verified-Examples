@@ -45,6 +45,10 @@ Some examples I've been working on :)
   obligations go through with a single `by interval`, all 39,994 floating-point conformance tests
   in SMT-LIB's Wintersteiger family are proved, and 4,096-bit floats inside Lean's kernel are
   surprisingly cheap.
+- [So, is backprop really just composing lenses?](week-10-leanncd-lenses/).
+  TorchLean's backward specifications as LeanNCD's lenses, six theorems by definition, and where
+  the order of addition decides the bits: the backward fan-ins of four open LLMs, and one MNIST
+  gradient summed in three valid orders.
 
 For K3 and Nemotron, the proofs cover the equations and state transformations described in the
 essays (not complete released checkpoints). Each development links its theorem statements,
