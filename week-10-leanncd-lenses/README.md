@@ -1,26 +1,52 @@
 # So, is backprop really just composing lenses?
 
-This week is a bit of a detour. Vincent Abbott and Gioele Zardini recently released [LeanNCD](https://github.com/mit-zardini-lab/leanncd), a Lean 4 library that accompanies their paper ["Grab, Drop, Glue"](https://arxiv.org/abs/2612.04311). It formalizes neural circuit diagrams, i.e., the categorical way of drawing and reasoning about deep learning architectures, along with backpropagation as composition of lenses. Very cool work. It's built on Mathlib, like TorchLean, which made it rather tempting to see how the two fit together.
+This week is a bit of a detour. I came across these two tweets about [LeanNCD](https://github.com/mit-zardini-lab/leanncd) and figured it'd be fun to see how much of backprop we'd already written in TorchLean without ever calling it category theory :)
 
-So I wrote a small bridge between them. TorchLean's backward specifications turn out to be LeanNCD's lenses with essentially no work, and every composite of them is a composite of lenses. Then I went looking for the place where the category theory stops telling us what the computer does, and found it in a rather boring spot: the order in which gradients get added.
+> “My hot take is that mathematics should be the universal abstraction layer for DL models, not PyTorch or smth.”
+>
+> [Vincent Abbott, December 3](https://x.com/vtabbott_/status/2128465713882972315)
 
-tl;dr: six theorems connecting TorchLean to LeanNCD, all by definition, with only the three standard axioms. Then two figures. The first marks every place in four open LLMs where the backward pass adds up several cotangents, which is where the bits get decided. The second takes the gradient of a small MNIST network and sums it in three perfectly reasonable orders: 40,647 of its 100,352 entries come out different.
+> “Frameworks change every few years, while a mathematical description of a model stays.”
+>
+> [Gioele Zardini, December 3](https://x.com/GioeleZardini/status/2128467794643599547)
 
-## In plain words
+Their paper [Grab, Drop, Glue](https://arxiv.org/abs/2612.04311) formalizes how you can draw a neural network as a circuit and do backprop by composing what category theorists call *lenses*. Very cool work. Also, both libraries are built on Mathlib, so naturally I wanted to import both into the same Lean file and see what happens.
 
-Here's how I think about it. Every layer of a network knows two things: how to compute its output from its input, and, given how the loss changes with its output, how the loss changes with its input. A lens is just that pair of maps. Gluing layers together glues their lenses together, and backpropagation through the whole network falls out of the gluing. That's the categorical picture, and it is the same for an MLP, a transformer or a looped model.
-
-The picture also shows the wiring. When a value is used in two places on the way forward, two gradients come back for it on the way back, and they have to be added. Over the real numbers it doesn't matter in which order. On a computer it does, because floating-point addition isn't associative. So the diagram tells us *where* the numbers can come out differently, and the implementation decides *how*. TorchLean writes that "how" down, as an explicit order for every sum.
+tl;dr: TorchLean's backward specifications are exactly LeanNCD's lenses, and the two libraries compose them the same way, by definition. The more interesting part is where the picture stops telling us what the computer does. When a value is used in several places, its gradients get added, and floating-point addition isn't associative. Real models do this everywhere, and on a small MNIST network the order of addition changes 40,647 of its 100,352 weight gradients.
 
 ## A bit of context
 
-In LeanNCD, a lens from \((A, A')\) to \((B, B')\) is a pair of maps: a forward map \(f : A \to B\), and a backward map \(f^\sharp : A \times B' \to A'\) that takes the input and an incoming cotangent and returns a cotangent for the input. Composing two lenses composes the forward maps and chains the backward maps in the opposite direction. That is reverse-mode differentiation, written as a categorical construction rather than as a tape.
+We all know the chain rule. Say the first layer doubles a number and the second squares it. Feed in 3 and we get 6, then 36. On the way back, the square sends \(2 \cdot 6 = 12\), and the double turns that into \(2 \cdot 12 = 24\). The one thing worth noticing is that the square needed the 6 it saw on the way forward. The final answer, 36, wouldn't tell us whether its derivative was 12 or −12.
 
-![A VJP specification as a lens](figures/fig1-lens.svg)
+That's why a **lens** here has two maps. The forward map \(f(x)\) computes the output. The backward map \(b_f(x,u)\) takes the original input \(x\) and an incoming gradient \(u\), and returns the gradient to pass back. For our two layers these pairs are
 
-*Figure 1. One TorchLean `VJPOp` drawn as a LeanNCD lens: the forward map on top, the backward map below, and the dashed line for the input it saves.*
+| Layer | Forward | Backward |
+|---|---|---|
+| Double | \(2x\) | \(2u\) |
+| Square | \(x^2\) | \(2xu\) |
 
-We already have exactly this object in TorchLean. A `VJPOp α σ τ` is a forward map from tensors of shape `σ` to tensors of shape `τ`, together with a backward map that reads the input and the incoming cotangent. The only difference is that TorchLean's backward map is curried. So the bridge is mostly a matter of uncurrying:
+<object data="figures/fig1-lens.svg" type="image/svg+xml" style="width:100%;height:auto;aspect-ratio:380/396"><img src="figures/fig1-lens.svg" alt="A VJP specification as a lens"></object>
+
+*Figure 1. For tensors, the incoming gradient is often called a cotangent. The backward map computes a vector–Jacobian product (VJP). Click a box or a wire to see what it is in TorchLean.*
+
+## Where the category theory comes in
+
+OK, so where did we use any category theory? So far we've just done calculus.
+
+Now say I have a thousand layers. I'd like to take the first hundred, draw a box around them, and treat that box as a single layer. I should be able to do the same thing again with the next hundred. Does it matter where I draw the boxes?
+
+A **category** gives us a way to make that question precise. We have objects (here, tensor shapes), arrows between them (layers with a forward and a backward map), and a rule for composing arrows whenever the shapes line up. Each object has an identity arrow that passes everything through unchanged. And composition has to be associative, meaning that grouping three layers as \((fg)h\) or \(f(gh)\) gives the same arrow.
+
+For lenses, the rule for putting \(f\) followed by \(g\) inside one box is
+
+\[
+  y = g(f(x)), \qquad
+  b_{g \circ f}(x,u) = b_f\bigl(x, b_g(f(x),u)\bigr).
+\]
+
+Read the second expression from the inside out. We give \(g\) the value it saw on the way forward, \(f(x)\), together with the gradient \(u\). Then we pass its answer back through \(f\). That's exactly the calculation we did with 6 and 12.
+
+In TorchLean the pair of maps lives in `VJPOp`. Here's the relevant part of [the bridge](https://github.com/Robertboy18/TorchLean-Verified-Examples/blob/master/week-10-leanncd-lenses/Bridge.lean).
 
 ```lean
 def toLens {σ τ : Shape} (f : VJPOp α σ τ) : obj α σ ⟶ obj α τ :=
@@ -32,52 +58,64 @@ theorem toLens_compose {σ τ υ : Shape} (f : VJPOp α σ τ) (g : VJPOp α τ 
   exact Lens.hom_ext rfl rfl
 ```
 
-Both sides agree by `rfl`, which I find quite nice: TorchLean's `VJPOp.compose` and LeanNCD's lens composition are literally the same definition. The identity spec is the identity lens in the same way.
+The last line asks Lean to compare the forward maps and then the backward maps. Once Lean unfolds the definitions, the expressions on each side are identical. That's what the two `rfl`s are doing.
 
-LeanNCD also has a notion of what a layer saves for its backward pass (`SavingComponent`). A `VJPOp` is its input-saving component, and composing the saving components gives the lens of the composed specs once more. A linear layer's backward map doesn't look at its input, so it is also the component that saves nothing, with the same lens. That's the sort of statement that usually lives in a comment about activation memory.
+A translation between categories that preserves identities and composition is called a **functor**. Here that means I can translate each layer into a lens and then compose them, or compose the whole network in TorchLean and translate once at the end. The bridge proves this for any finite chain of compatible layers.
 
-![A two-layer network as lenses](figures/fig2-mlp.svg)
+<object data="figures/fig2-mlp.svg" type="image/svg+xml" style="width:100%;height:auto;aspect-ratio:660/396"><img src="figures/fig2-mlp.svg" alt="A two-layer network as lenses"></object>
 
-*Figure 2. `linear ; relu ; linear` as one VJP spec. `mlp_lens` says its lens is the composite of the three layers' lenses. ReLU saves its input, and the linear layers save nothing for the input cotangent.*
+*Figure 2. A linear layer, a ReLU and another linear layer. The arrows along the bottom run in reverse order. Click a box or a wire to see what it is.*
 
-All six theorems (`toLens_compose`, `toLens_id`, `toSaving_lens`, `toSaving_comp_lens`, `mlp_lens` and `linear_saves_nothing`) hold for every `VJPOp` over every scalar type, and `#print axioms` gives `propext`, `Classical.choice` and `Quot.sound` for each. The network in Figure 2 is just one instance. NB: the weights are held constant here. Training needs them as parameters, which LeanNCD handles through its `para` construction. I haven't connected that part yet.
+There's a small detail I like about the doubling example. We could throw away the input to that layer and still compute its backward pass. The same holds for a linear layer \(y=Wx\) with fixed weights, since the input gradient is \(W^\top u\). LeanNCD lets us specify what we save for the backward pass, and we can prove that saving nothing here gives the same lens as saving the input.
 
-## Where do the bits get decided?
+As soon as we want to train \(W\), we need \(x\) again. The weight gradient is \(ux^\top\). For the network in Figure 2, I used LeanNCD's grab-drop construction to give each weight and bias a named slot. Fixing those parameters recovers the original lens (`mlpGB_fixed`), and the backward pass gives the same weight and bias gradients as TorchLean at both layers (`mlpGB_revMap`). I've only checked this parameterized version for linear layers and the two-layer example.
 
-Here is the thing a lens doesn't see. When a value is used by two layers in the forward pass, its cotangent in the backward pass is the sum of two contributions. With three uses, we're adding three numbers, and over the reals it doesn't matter how. Reverse-derivative categories take this for granted: the cotangents form a commutative monoid. In binary64 they don't:
+## One input, three gradients
+
+Everything so far is about composing layers one after another, and there the grouping doesn't matter. But backprop has a second operation. When one value feeds several layers, say the input to an attention block going into the query, key and value projections, the three gradients coming back have to be added. The categorical picture takes this addition for granted: the gradients form a commutative monoid, so the order of a sum never matters. Over ℝ that's true. In floating point it isn't, since addition isn't associative:
 
 ```lean
 #eval ((((0.1 : Float) + 0.2) + 0.3).toBits, ((0.1 : Float) + (0.2 + 0.3)).toBits)
 -- (4603579539098121012, 4603579539098121011)
 ```
 
-![Two orders of the same sum](figures/fig3-sum-order.svg)
+<object data="figures/fig3-sum-order.svg" type="image/svg+xml" style="width:100%;height:auto;aspect-ratio:660/250"><img src="figures/fig3-sum-order.svg" alt="Two orders of the same sum"></object>
 
-*Figure 3. The same three cotangents added in two orders. The lens is the same in both cases, but the binary64 words are 0x3FE3333333333334 and 0x3FE3333333333333.*
+*Figure 3. Changing the parentheses changes the last bit of the sum. Click a + to see its partial sum and its bits.*
 
-So the diagram tells us where a sum happens and how many terms it has. But which order does the hardware actually add them in? That's a choice of the implementation: PyTorch's autograd, a fused kernel, cuBLAS's reduction tree, whatever. This is exactly why we added reduction orders to TorchLean. Every sum can say in which order it combines its entries, as an explicit tree, and our error bounds come in the depth of that tree.
+So the diagram tells us *where* a sum happens and how many terms it has, but not in which order the computer adds them. That order is exactly what TorchLean's reduction orders write down, and fixing a different one can give a different lens, bit for bit. How often does this come up in a real model?
 
-How many such sums are there in a real model, though? I took four open models, Inkling 2 Mini, DeepSeek-V4-Flash, Qwen3-Next-80B-A3B and MiniMax-M2.7, and drew one decoder layer of each in the style of the paper's diagrams, with every backward fan-in marked by its arity. Every count comes from the model's config and a line of its reference modeling code in transformers.
+I went through the reference implementations of four language models to find out. One way to get several contributions is to reuse a layer. In Inkling 2 Mini, for example, the same set of weights participates in three passes through the middle of the model.
 
-![Inkling 2 Mini's looped core](figures/fig4-inkling2-mini.svg)
+<object data="figures/fig4-inkling2-mini.svg" type="image/svg+xml" style="width:100%;height:auto;aspect-ratio:660/396"><img src="figures/fig4-inkling2-mini.svg" alt="Inkling 2 Mini's looped core"></object>
 
-*Figure 4. Inkling 2 Mini as lenses. Layers 6 to 17 run three times, each pass restarting from the output of layer 5, so the backward pass adds the three passes' cotangents for `x₀`, and the shared weights of the loop collect three gradients each.*
+*Figure 4. Inkling 2 Mini as lenses. Layers 6 to 17 run three times, each pass restarting from the output of layer 5, so the backward pass adds the three passes' cotangents for `x₀`, and the shared weights of the loop collect three gradients each. Click a pass or a sum for its lines of code.*
 
-![Fan-ins in one decoder layer of four open models](figures/fig5-fanin.svg)
+Another way is to send one activation to several places. In MiniMax-M2.7, I counted nine paths back to the input of the mixture of experts. One comes from the router and eight from the selected experts. In Qwen3-Next I counted fourteen, including the shared expert's projections and gate.
 
-*Figure 5. One decoder layer of each model, forward on top, backward below. Every orange sum is a backward fan-in, with its arity beside it: 2 at each residual, 3 for q, k and v, 9 or 14 at the input of a mixture of experts, and N for every weight's sum over the N tokens of a batch. Panels: (a) Inkling 2 Mini, (b) DeepSeek-V4-Flash, (c) Qwen3-Next, (d) MiniMax-M2.7.*
+<figure>
+<object data="figures/fig5-fanin.svg" type="image/svg+xml" style="width:100%;height:auto;aspect-ratio:740/1558"><img src="figures/fig5-fanin.svg" alt="Fan-ins in one decoder layer of four open models"></object>
+<figcaption><em>Figure 5. Each orange ⊕ marks a sum in the backward pass. Hover to trace its inputs, or click it to see its terms and a link to the corresponding line in the model implementation. N is the number of tokens in the batch.</em></figcaption>
+</figure>
 
-MiniMax-M2.7 is the cleanest one: 62 layers, each with two residual sums of two terms, a three-way sum where the normed input fans out to q, k and v, and a nine-way sum at the input of its mixture of experts (the router plus the 8 selected experts out of 256). Qwen3-Next has 14-way sums there instead (router, 10 experts, and the shared expert's projections and gate). DeepSeek-V4-Flash is the interesting one. Its hyper-connections carry the residual stream as four streams, so the familiar two-way residual sum turns into three- and four-way sums, 86 of each per token. And then every weight of every model gets a sum over all the tokens of the batch, which is by far the largest of them.
+## How often does the addition order change a gradient?
 
-None of this is a criticism of the categorical picture, which is exactly right about what we compute. It just isn't a statement about the bits, and it isn't trying to be. I find it rather useful to have both views next to each other: the diagram says where the order matters, and the reduction tree says what the order is.
+The sums marked \(N\) in Figure 5 are easy to overlook. Every time we use a dense weight across a batch, we get a contribution to its gradient from each token. We can study the same effect with a much smaller network.
 
-## Same gradient, three valid orders
+I took the first 256 training images from MNIST and ran them through a 784–128–10 ReLU network with cross-entropy loss. Pick a pixel and a hidden unit. The weight connecting them gets one gradient contribution per image. I kept those 256 numbers fixed and added them in three ways, rounding each addition to binary32. Nothing here is special to binary32, though: with FloatLib we can run the same experiment in any IEEE format, bfloat16 and the 8-bit formats included.
 
-OK, but how much does the order actually move the numbers? I took a 784-128-10 ReLU network with cross-entropy, binary32 throughout, and the first 256 MNIST training images. Each entry of the first layer's weight gradient is a sum of 256 per-example terms, which is precisely the per-weight fan-in from Figure 5. I summed it in three orders that real implementations use: a left fold over the examples, a balanced pairwise tree, and blocks of 32 followed by a left fold of the eight block sums. Then I compared all three with the correctly rounded exact sum.
+- **Left fold** adds one contribution at a time, in dataset order.
+- **Pairwise** adds neighboring pairs, then pairs of pairs, and so on.
+- **Blocks of 32** sums each block separately, then adds the eight results from left to right.
 
-![ULP distances of three summation orders](figures/fig6-ulp-histogram.svg)
+Across the \(784 \times 128 = 100{,}352\) weights, **40,647 gradients changed in at least one order**. For 13,253 weights I got three different answers. And 36,124 weights had nothing but zeros to add, often because a pixel was black in every image.
 
-*Figure 6. ULP distance from the correctly rounded sum for each of the 64,228 gradient entries with a nonzero term: left fold (blue), pairwise (orange), blocks of 32 (teal). The count axis is logarithmic.*
+How far apart were the answers? I added the same terms exactly and rounded once at the end to get a reference value. The table measures distance in steps between representable floats (ULPs). A distance of one means we landed on the float right next to the reference.
+
+<figure>
+<object data="figures/fig6-ulp-histogram.svg" type="image/svg+xml" style="width:100%;height:auto;aspect-ratio:660/300"><img src="figures/fig6-ulp-histogram.svg" alt="ULP distances of three summation orders"></object>
+<figcaption><em>Figure 6. ULP distance from the correctly rounded sum for each of the 64,228 gradient entries with a nonzero term: left fold (dark blue), pairwise (orange), blocks of 32 (light teal, hatched). The count axis is logarithmic. Hover over a bar for its count, and the other two orders fade. Click a bar for an example entry and its bits.</em></figcaption>
+</figure>
 
 | | Left fold | Pairwise | Blocks of 32 |
 |---|---:|---:|---:|
@@ -86,9 +124,7 @@ OK, but how much does the order actually move the numbers? I took a 784-128-10 R
 | More than 16 ULP away | 595 | 463 | 460 |
 | Largest ULP distance | 9,664 | 5,568 | 4,800 |
 
-Out of 100,352 entries, 36,124 have 256 zero terms and come out zero in every order (mostly pixels that are black in all 256 images). Of the rest, 40,647 differ between at least two orders, and 13,253 take three different values. None of these answers is wrong. They are three valid binary32 evaluations of the same real number, and a lens can't tell them apart.
-
-The long tail is cancellation. The worst entry has only 15 nonzero terms, whose absolute values add up to 43,237 times the size of their sum, so every order loses a lot there. A typical entry looks more like this one, with 138 nonzero terms:
+The largest errors came from cancellation. The worst entry has only 15 nonzero terms, whose absolute values add up to 43,237 times the size of their sum, so even a small rounding error can be large relative to the final result. A typical entry looks more like this one, with 138 nonzero terms:
 
 | | Word | ULP |
 |---|---|---:|
@@ -97,41 +133,21 @@ The long tail is cancellation. The worst entry has only 15 nonzero terms, whose 
 | Blocks of 32 | 0x3C548535 | 1 |
 | Correctly rounded | 0x3C548534 | |
 
-One more thing I didn't quite expect: the classical first-order bounds are very loose here. The largest error, measured in units of \(2^{-24}\sum_i |t_i|\), is 5.8 for the left fold, against a worst-case factor of 255. For the pairwise tree it is 3.0 against 8. So the depth of the tree really does show up in practice, just much more mildly than the bound suggests.
-
-Caveat: this is numpy with every add, multiply and divide rounded once to binary32, not TorchLean itself. TorchLean's CPU path also does a left fold over the examples, but no existing command prints this particular gradient, so I haven't checked the left-fold column bit for bit against TorchLean yet.
-
-## What is this good for?
-
-A few places where I think having both views side by side is genuinely useful:
-
-- **One proof for every architecture.** Statements at the level of lenses, such as "the backward pass of a composite is the composite of the backward passes", are proved once and hold for every model built from VJP specs. That's the kind of generality we keep wanting in TorchLean anyway: prove the family once, and let every model be an instance.
-- **Memory.** LeanNCD's saving components say what each layer keeps for its backward pass. ReLU keeps its input, and a linear layer keeps nothing for the input gradient. That's exactly the information activation checkpointing and memory planning work with, stated as theorems rather than as comments.
-- **Reproducible training.** Every orange sum in Figure 5 is a place where two correct implementations can disagree in the last bits. If we want training to be bitwise reproducible, or a trainer and a sampler to agree bit for bit (as in Thinking Machines' recent [zero train-inference mismatch](https://thinkingmachines.ai/news/zero-train-inference-mismatch/) work), these are precisely the places where the order has to be fixed.
-- **Compilers and kernel fusion.** Rewrites that are equal as lenses, like reassociating a sum or fusing two kernels, are valid over the reals. The fan-in map shows which of them change the bits, and those are the ones that need a reduction order and an error bound, which is what TorchLean's reduction trees provide.
+I ran this experiment in NumPy with binary32 rounding after each operation. TorchLean's CPU implementation also uses a left fold over examples. I haven't compared its output bit for bit with this run.
 
 ## Some thoughts
 
-What I like about this bridge is how little of it there is. TorchLean and LeanNCD built the same structure independently, and in Lean the two agree by definition. That seems like a good sign for both. The interesting part is what neither does alone. The categorical view gives the shape of backpropagation for any architecture, and it does so at a level where one proof covers every model. On our side, TorchLean gives an executable semantics where the order of every sum is explicit and our error bounds depend on it. Put together, the diagram tells us *where* the numerics can differ, and the reduction tree tells us by how much.
+What I like about this bridge is how little of it there is. TorchLean and LeanNCD built the same structure independently, and in Lean the two agree by definition. That seems like a good sign for both.
 
-What's left:
+I keep coming back to the 6 in the first example. Can I throw it away? Well, the squaring layer needs it, but I could also just double 3 again. Now imagine having to make that decision for every activation in a transformer. I'd love to see how far we can get with activation checkpointing using LeanNCD's saving components.
 
-- weights as parameters, through LeanNCD's `para`, so that the bridge covers training and not just a fixed network,
-- relating `mlp` to TorchLean's own `MLP.vjpOp`, which nests the composition the other way and needs a `Context α`,
-- a TorchLean command that prints the gradient of Figure 6, to check the left-fold column bit for bit,
-- the diagrams of Figure 5 generated from TorchLean's IR rather than drawn from the reference code, so that every model TorchLean imports gets its fan-in map for free :)
+And then there's the question of reproducibility. Say I fuse two kernels and my gradients change slightly. Did I miss a contribution somewhere or did I just add things in a different order? I'd quite like to be able to click on one of those orange sums in Figure 5, see which terms went into it, and compare the two reduction trees in TorchLean. The diagram tells me *where* to look and the error bounds tell me how much of a difference the order could make.
 
-If you're working on categorical deep learning and want to see what your favourite architecture's fan-ins look like in binary32, please send it over!
+Anyways, a few things I'd still like to try :)
 
-## Reproducing things
+- Generalize the bit about trainable weights to arbitrary chains of layers.
+- Print the gradient in Figure 6 from TorchLean and check the left fold bit for bit against NumPy.
+- Run Figure 6 in other precisions with FloatLib, from bfloat16 down to 8-bit floats.
+- Generate Figure 5 directly from TorchLean's IR so every model we import gets its fan-in map for free.
 
-The bridge is one file, [`Bridge.lean`](Bridge.lean), in its own Lake project that requires TorchLean and LeanNCD at their main branches:
-
-```bash
-cd week-10-leanncd-lenses
-lake build
-```
-
-LeanNCD's main is still on Lean 4.36 and TorchLean's on 4.37. I checked the bridge against a local copy of LeanNCD moved to Lean 4.37.0 and Mathlib v4.37.0, which needs three small proof changes on their side: in `para/algebra/CutsTie.lean` (lines 227 and 240) `Prod.ext (by simp; rfl) (by simp; rfl)` becomes `Prod.ext (by simp) (by simp)`, and in `para/algebra/TransferMove.lean` (line 1034) the last `rfl` of `chainProduct_cons_η` goes away, since `simp` now closes those goals. No statement changes.
-
-[`results/fig5-fanin.csv`](results/fig5-fanin.csv) lists all 79 fan-ins of Figure 5 with their counts per token and the line of `modeling_*.py` (transformers v5.27.1) each comes from, and [`results/fig5-summary.csv`](results/fig5-summary.csv) sums them per model. [`results/fig6-summary.json`](results/fig6-summary.json) and [`results/fig6-ulp-histogram-binned.csv`](results/fig6-ulp-histogram-binned.csv) hold every number of Figure 6.
+This was a fun experiment.
