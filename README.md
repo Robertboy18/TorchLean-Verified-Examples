@@ -49,11 +49,10 @@ Some examples I've been working on :)
   TorchLean's backward specifications as LeanNCD's lenses, six theorems by definition, and where
   the order of addition decides the bits: the backward fan-ins of four open LLMs, and one MNIST
   gradient summed in three valid orders.
-- [So, how many features does a low-precision attention score need?](week-11-attention-precision/).
-  The parity score modulo \(2^q\), when products may swap query and key fields: exactly \(n+1\)
-  features at two bits, exactly 87,825,941 for three 16-bit fields with an 8-bit accumulator and
-  one split, at least 26,333 with any swaps, all in Lean, and the whole precision curve modulo two
-  theorems of arithmetic tensor geometry. `lake build` in the week's directory checks it.
+- [So, how small can an attention head get?](week-11-attention-precision/).
+  Qwen3-8B with fewer features per head and fewer bits: 96 of 128 features at 6 bits stay within 1%
+  of the model, 3.6 times fewer bits per cached key. Then a toy score where the counts are theorems in
+  Lean, and why answer precision and arithmetic precision behave so differently.
 
 For K3 and Nemotron, the proofs cover the equations and state transformations described in the
 essays (not complete released checkpoints). Each development links its theorem statements,

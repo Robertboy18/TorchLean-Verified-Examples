@@ -156,11 +156,11 @@
       <article class="essay-entry">
         <p class="entry-kind">12 / Precision</p>
         <div class="entry-copy">
-          <h2><a href="week-11-attention-precision/">So, how many features does a low-precision attention score need?</a></h2>
-          <p>A follow-up to arithmetic tensor geometry: how many features a parity score needs when the
-            arithmetic keeps only q bits and products may swap query and key fields. Exactly n+1 at two
-            bits, exactly 87,825,941 for three 16-bit fields with an 8-bit accumulator, at least 26,333 with
-            any swaps, all in Lean, and the whole precision curve modulo two theorems.</p>
+          <h2><a href="week-11-attention-precision/">So, how small can an attention head get?</a></h2>
+          <p>Qwen3-8B with fewer features per head and fewer bits per feature: 96 of 128 features at 6 bits
+            stay within 1% of the model, 3.6 times fewer bits per cached key. Then a toy score where the counts
+            are theorems in Lean, and why the precision of the answer and the precision of the arithmetic
+            behave so differently.</p>
           <a class="text-link" href="week-11-attention-precision/">Read the essay →</a>
         </div>
       </article>

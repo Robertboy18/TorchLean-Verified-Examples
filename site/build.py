@@ -40,7 +40,7 @@ PROJECTS = (
     ("week-08-bounded-lob", "Löb's theorem with a budget", "Bounded proofs"),
     ("week-09-floatlib-benchmarks", "So, how fast is numerical computation in Lean?", "Benchmarks"),
     ("week-10-leanncd-lenses", "So, is backprop really just composing lenses?", "Category theory"),
-    ("week-11-attention-precision", "So, how many features does a low-precision attention score need?", "Precision"),
+    ("week-11-attention-precision", "So, how small can an attention head get?", "Precision"),
 )
 TEXT_SUFFIXES = {".lean", ".md", ".py", ".sh", ".cpp", ".c", ".h", ".cu", ".json", ".svg", ".toml"}
 LEAN_LEXER = get_lexer_by_name('lean4')

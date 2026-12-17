@@ -2,6 +2,7 @@
 import re
 from math import comb, log2, sqrt
 import matplotlib
+import matplotlib.ticker
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -31,23 +32,19 @@ ax.set_xlabel("precision kept, q / n")
 ax.set_ylabel("log₂(features) / n")
 ax.set_xlim(0, 2.4); ax.set_ylim(0, 3.1)
 ax.legend(frameon=False, fontsize=10, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
-fig.tight_layout(); fig.savefig("figures/fig1-exponent.svg"); plt.close(fig)
+fig.tight_layout(); fig.savefig("figures/fig2-exponent.svg"); plt.close(fig)
 
-rows = {}
-for line in open("results/k2n3.txt"):
-    m = re.search(r"q=(\d) method=(\w+).*total=(\d+)", line)
-    if m:
-        rows[(int(m.group(1)), m.group(2))] = int(m.group(3))
-qs = sorted({q for q, _ in rows})
+import json
 fig, ax = plt.subplots(figsize=(7.2, 4.8))
-ax.plot(qs, [rows[(q, "ordinary")] for q in qs], "o-", color=SLATE, lw=2, label="one split (exact minimum)")
-EXACT = int(open("results/exact26.txt").read().split("total width:")[1])
-ax.plot(qs, [min(rows[(q, "best")], EXACT) for q in qs], "o-", color=BLUE, lw=2, label=f"with swaps (capped by the {EXACT}-feature exact model)")
-ax.plot(qs, [sum(comb(3, j) for j in range(q)) for q in qs], "o--", color=GREEN, lw=1.6, label="lower bound for any model")
-ax.plot([2], [4], "*", color=ORANGE, ms=15, label="the swap trick at q = 2 (optimal)")
-ax.axhline(64, color=SLATE, lw=0.8, ls=":"); ax.text(7.0, 61.5, "64", va="top", ha="center", color=SLATE, fontsize=10)
-ax.set_xlabel("bits kept, q"); ax.set_ylabel("features")
-ax.set_xticks(qs); ax.set_ylim(0, 70)
-ax.legend(frameon=False, fontsize=10, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
-fig.tight_layout(); fig.savefig("figures/fig2-counts.svg"); plt.close(fig)
+base = json.load(open("results/qwen3-b16.json"))["ppl_plain"]
+ax.axhspan(base, base * 1.01, color=GREEN, alpha=0.15, lw=0)
+for bits, c, lab in ((16, SLATE, "bf16"), (8, BLUE, "int8"), (6, GREEN, "int6"), (4, ORANGE, "int4")):
+    d = json.load(open(f"results/qwen3-b{bits}.json"))["ppl"]
+    r = sorted(int(k) for k in d)
+    ax.plot(r, [d[str(k)] for k in r], "o-", color=c, lw=2, ms=5, label=lab)
+ax.set_xlabel("features per head (of 128)"); ax.set_ylabel("perplexity, WikiText-2")
+ax.set_yscale("log"); ax.set_xlim(28, 132); ax.invert_xaxis()
+ax.set_yticks([11, 12, 14, 17, 22, 30]); ax.get_yaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter()); ax.get_yaxis().set_minor_formatter(matplotlib.ticker.NullFormatter())
+ax.legend(frameon=False, fontsize=10, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=4)
+fig.tight_layout(); fig.savefig("figures/fig1-qwen3.svg"); plt.close(fig)
 print("ok")
