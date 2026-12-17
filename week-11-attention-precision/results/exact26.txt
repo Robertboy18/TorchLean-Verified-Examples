@@ -1,0 +1,9 @@
+SSS majority S rank across it 1
+SSD majority S rank across it 4
+SDS majority S rank across it 4
+SDD majority D rank across it 4
+DSS majority S rank across it 4
+DSD majority D rank across it 4
+DDS majority D rank across it 4
+DDD majority D rank across it 1
+sum equals F exactly: True  total width: 26

@@ -1,0 +1,14 @@
+k=3 n=2 q=2 method=ordinary: layers=4 Z==F mod 2^q: True  integral: True  widths [+++:7(rk 7)] total=7 rank-sum=7 | single split sum_(j<q) C(kn,j)=7  field-restriction lower bound=3  2^(kn)=64
+k=3 n=2 q=2 method=best: layers=4 Z==F mod 2^q: True  integral: True  widths [+++:7(rk 7)] total=7 rank-sum=7 | single split sum_(j<q) C(kn,j)=7  field-restriction lower bound=3  2^(kn)=64
+k=3 n=2 q=3 method=ordinary: layers=10 Z==F mod 2^q: True  integral: True  widths [+++:22(rk 22)] total=22 rank-sum=22 | single split sum_(j<q) C(kn,j)=22  field-restriction lower bound=4  2^(kn)=64
+k=3 n=2 q=3 method=best: layers=10 Z==F mod 2^q: True  integral: True  widths [+-+:1(rk 1) ++-:2(rk 2) +++:13(rk 13)] total=16 rank-sum=16 | single split sum_(j<q) C(kn,j)=22  field-restriction lower bound=4  2^(kn)=64
+k=3 n=2 q=4 method=ordinary: layers=17 Z==F mod 2^q: True  integral: True  widths [+++:42(rk 42)] total=42 rank-sum=42 | single split sum_(j<q) C(kn,j)=42  field-restriction lower bound=4  2^(kn)=64
+k=3 n=2 q=4 method=best: layers=17 Z==F mod 2^q: True  integral: True  widths [+-+:3(rk 3) ++-:2(rk 2) +++:27(rk 27)] total=32 rank-sum=32 | single split sum_(j<q) C(kn,j)=42  field-restriction lower bound=4  2^(kn)=64
+k=3 n=2 q=5 method=ordinary: layers=23 Z==F mod 2^q: True  integral: True  widths [+++:57(rk 57)] total=57 rank-sum=57 | single split sum_(j<q) C(kn,j)=57  field-restriction lower bound=4  2^(kn)=64
+k=3 n=2 q=5 method=best: layers=23 Z==F mod 2^q: True  integral: True  widths [+-+:4(rk 4) ++-:4(rk 4) +++:33(rk 33)] total=41 rank-sum=41 | single split sum_(j<q) C(kn,j)=57  field-restriction lower bound=4  2^(kn)=64
+k=3 n=2 q=6 method=ordinary: layers=26 Z==F mod 2^q: True  integral: True  widths [+++:63(rk 63)] total=63 rank-sum=63 | single split sum_(j<q) C(kn,j)=63  field-restriction lower bound=4  2^(kn)=64
+k=3 n=2 q=6 method=best: layers=26 Z==F mod 2^q: True  integral: True  widths [+-+:4(rk 4) ++-:4(rk 4) +++:39(rk 39)] total=47 rank-sum=47 | single split sum_(j<q) C(kn,j)=63  field-restriction lower bound=4  2^(kn)=64
+k=3 n=2 q=7 method=ordinary: layers=27 Z==F mod 2^q: True  integral: True  widths [+++:64(rk 64)] total=64 rank-sum=64 | single split sum_(j<q) C(kn,j)=64  field-restriction lower bound=4  2^(kn)=64
+k=3 n=2 q=7 method=best: layers=27 Z==F mod 2^q: True  integral: True  widths [+-+:4(rk 4) ++-:4(rk 4) +++:40(rk 40)] total=48 rank-sum=48 | single split sum_(j<q) C(kn,j)=64  field-restriction lower bound=4  2^(kn)=64
+k=3 n=2 exact (no wraparound) method=ordinary: Z==F exactly: True  widths [+++:64] total=64
+k=3 n=2 exact (no wraparound) method=best: Z==F exactly: True  widths [+-+:4 ++-:1 +++:14] total=19

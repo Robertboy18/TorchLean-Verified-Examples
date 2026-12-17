@@ -1,0 +1,7 @@
+k=3 three-term formula mod 4 on all 64 pairs: True
+k=3 four split terms exact over Z on all 64 pairs: True
+control k=2 Walsh mod 4: 352 systems, 48 solvable (expect > 0)
+planted k=3 two-term targets recovered: 40/40
+k=3 Walsh mod 4: 20112 systems over all 16 ordered split pairs, 0 solvable
+conclusion: R_3(1,2) = 3
+4.34 s 75616 KB
